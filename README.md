@@ -15,6 +15,16 @@ An Agent Skill for checking authorized vehicles' unpaid public roadside parking 
 - 預設汽車；僅查詢公有路邊停車，不含路外停車、私人停車場、ETC、交通罰鍰本身。
 - 不自動付款、綁卡或保存個人查詢紀錄。
 
+## 請 AI Agent 代為安裝（不需要 GitHub 帳號）
+
+把下面三行貼給你的 Agent（例如 Muse、Dot）即可，其餘步驟寫在 [INSTALL.md](INSTALL.md)：
+
+```text
+請幫我安裝「臺灣路邊停車費查詢」Skill。
+請讀取下面這份安裝說明，並完全照著做：
+https://raw.githubusercontent.com/houston0625/taiwan-parking-fee-skill/main/INSTALL.md
+```
+
 ## 安裝及使用
 
 本專案是 Agent Skill，並非一鍵獨立繳費服務。需使用支援 SKILL.md 的 Agent（例如 Codex），具備必要的網路／瀏覽器工具。下載或 clone 本 Repository 後，依所使用的 Agent 安裝方式將完整資料夾加入 skills 目錄，保留 SKILL.md、references、scripts、agents 和 assets 的相對路徑。
