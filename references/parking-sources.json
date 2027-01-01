@@ -2,6 +2,200 @@
   "source_catalog": "https://tdx.transportdata.tw/data-service/parkingFee",
   "review_date": "2027-01-01",
   "scope": "public roadside only; coverage not established by entry presence",
+  "plate_host_policy": {
+    "rule": "A plate may only be sent to a registry host that is (a) under a government suffix, or (b) listed in contractor_hosts with government/TDX evidence naming the host, under one of its allowed_prefixes, on or after active_from. Hosts in quarantined_hosts never receive a plate. Anything else is refused.",
+    "government_suffixes": [
+      ".gov.tw",
+      ".gov.taipei"
+    ],
+    "evidence_hosts": [
+      "tdx.transportdata.tw"
+    ],
+    "contractor_hosts": {
+      "miaoliparking.jotangi.com.tw": {
+        "evidence": "https://tdx.transportdata.tw/webapi/Content?Url=/api-service/parkingFee",
+        "verified": "2027-01-01",
+        "added": "2027-01-01",
+        "active_from": "2027-01-22",
+        "allowed_prefixes": [
+          "https://miaoliparking.jotangi.com.tw/",
+          "https://miaoliparking.jotangi.com.tw/TrafficPayBill/Parking/PayBill/CarID/"
+        ],
+        "identity": {
+          "tls_issuer": "Gandi SAS",
+          "registered": "2012-04-09",
+          "nameservers": [
+            "admns1.hinet.net",
+            "admns2.hinet.net"
+          ]
+        }
+      },
+      "8voc0wuf1g.execute-api.ap-southeast-1.amazonaws.com": {
+        "evidence": "https://tdx.transportdata.tw/webapi/Content?Url=/api-service/parkingFee",
+        "verified": "2027-01-01",
+        "added": "2027-01-01",
+        "active_from": "2027-01-22",
+        "allowed_prefixes": [
+          "https://8voc0wuf1g.execute-api.ap-southeast-1.amazonaws.com/default/chiayi/Parking/PayBill/CarID/",
+          "https://8voc0wuf1g.execute-api.ap-southeast-1.amazonaws.com/default/pingtung/Parking/PayBill/CarID/"
+        ],
+        "identity": {
+          "tls_issuer": "Amazon"
+        }
+      },
+      "hl.parchere.com.tw": {
+        "evidence": "https://tdx.transportdata.tw/webapi/Content?Url=/api-service/parkingFee",
+        "verified": "2027-01-01",
+        "added": "2027-01-01",
+        "active_from": "2027-01-22",
+        "allowed_prefixes": [
+          "https://hl.parchere.com.tw/ParkQuery/",
+          "https://hl.parchere.com.tw/TrafficPayBill/Parking/PayBill/CarID/"
+        ],
+        "identity": {
+          "tls_issuer": "Sectigo Limited",
+          "registered": "2013-04-01",
+          "nameservers": [
+            "ns1.parchere.com.tw",
+            "ns2.parchere.com.tw"
+          ]
+        }
+      },
+      "km.guoyun.com.tw": {
+        "evidence": "https://tdx.transportdata.tw/webapi/Content?Url=/api-service/parkingFee",
+        "verified": "2027-01-01",
+        "added": "2027-01-01",
+        "active_from": "2027-01-22",
+        "allowed_prefixes": [
+          "https://km.guoyun.com.tw/TrafficPayBill/Parking/PayBill/CarID/"
+        ],
+        "identity": {
+          "tls_issuer": "Sectigo Limited",
+          "registered": "2016-12-07",
+          "nameservers": [
+            "jimmy.ns.cloudflare.com",
+            "pearl.ns.cloudflare.com"
+          ]
+        }
+      },
+      "kmpark.guoyun.com.tw": {
+        "evidence": "https://www.kinmen.gov.tw/News_Content2.aspx?Create=1&n=98E3CA7358C89100&s=165DF2941950AFD9&sms=BF7D6D478B935644",
+        "verified": "2027-01-01",
+        "added": "2027-01-01",
+        "active_from": "2027-01-22",
+        "allowed_prefixes": [
+          "https://kmpark.guoyun.com.tw/KP/KP/"
+        ],
+        "identity": {
+          "tls_issuer": "Sectigo Limited",
+          "registered": "2016-12-07",
+          "nameservers": [
+            "jimmy.ns.cloudflare.com",
+            "pearl.ns.cloudflare.com"
+          ]
+        }
+      },
+      "mlpark.aiontech.com.tw": {
+        "evidence": "https://www.mlcg.gov.tw/News_Content.aspx?n=2494&s=113683",
+        "verified": "2027-01-01",
+        "added": "2027-01-01",
+        "active_from": "2027-01-22",
+        "allowed_prefixes": [
+          "https://mlpark.aiontech.com.tw/ParkQuery/"
+        ],
+        "identity": {
+          "tls_issuer": "Sectigo Limited",
+          "registered": "2005-08-24",
+          "nameservers": [
+            "jimmy.ns.cloudflare.com",
+            "pearl.ns.cloudflare.com"
+          ]
+        }
+      },
+      "toufen.carday.com.tw": {
+        "evidence": "https://www.toufen.gov.tw/News_Content.aspx?n=2904&s=722008",
+        "verified": "2027-01-01",
+        "added": "2027-01-01",
+        "active_from": "2027-01-22",
+        "allowed_prefixes": [
+          "https://toufen.carday.com.tw/"
+        ],
+        "identity": {
+          "tls_issuer": "Amazon",
+          "registered": "2022-09-02",
+          "nameservers": [
+            "ns73.domaincontrol.com",
+            "ns74.domaincontrol.com"
+          ]
+        }
+      },
+      "znparking.acerits.com": {
+        "evidence": "https://www.chunan.gov.tw/News_Link.aspx?n=2851&sms=11378",
+        "verified": "2027-01-01",
+        "added": "2027-01-01",
+        "active_from": "2027-01-22",
+        "allowed_prefixes": [
+          "https://znparking.acerits.com/"
+        ],
+        "identity": {
+          "tls_issuer": "Sectigo Limited",
+          "registered": "2017-08-17",
+          "nameservers": [
+            "ns-1309.awsdns-35.org",
+            "ns-1695.awsdns-19.co.uk",
+            "ns-184.awsdns-23.com",
+            "ns-757.awsdns-30.net"
+          ]
+        }
+      },
+      "npcs.youparking.com.tw": {
+        "evidence": "https://dl.yunlin.gov.tw/News_Content.aspx?n=2829&s=616508&sms=11766",
+        "verified": "2027-01-01",
+        "evidence_check": "browser_only",
+        "evidence_check_reason": "斗六市公所公告頁拒絕自動化請求（HTTP 403），2027-01-01 以瀏覽器人工確認頁面列出此主機",
+        "added": "2027-01-01",
+        "active_from": "2027-01-22",
+        "allowed_prefixes": [
+          "https://npcs.youparking.com.tw/roadsidecharge/"
+        ],
+        "identity": {
+          "tls_issuer": "Let's Encrypt",
+          "registered": "2014-02-10",
+          "nameservers": [
+            "vdns3.seed.net.tw",
+            "vdns4.seed.net.tw"
+          ]
+        }
+      }
+    },
+    "quarantined_hosts": {
+      "pingtung.greenparking.com.tw": {
+        "since": "2027-01-01",
+        "reason": "屏東縣府佐證連結已失效（轉回交通處首頁），查無政府頁面列出此主機"
+      },
+      "chiayi.greenparking.com.tw": {
+        "since": "2027-01-01",
+        "reason": "佐證為業者自身網站，查無嘉義縣政府頁面列出此主機"
+      },
+      "www.greenparking.com.tw": {
+        "since": "2027-01-01",
+        "reason": "舊入口候選，查無政府頁面列出此主機"
+      },
+      "taitung.hfpark.tw": {
+        "since": "2027-01-01",
+        "reason": "佐證為業者自身網站，查無臺東縣政府頁面列出此主機"
+      },
+      "tt.guoyun.com.tw": {
+        "since": "2027-01-01",
+        "reason": "TDX 仍列舊委外業者網域，現行主管機關未確認"
+      },
+      "a.intella.co": {
+        "since": "2027-01-01",
+        "reason": "金門縣府公告頁未列出此付款平台網址"
+      }
+    },
+    "cooling_days": 21
+  },
   "sources": [
     {
       "id": "tpe",

@@ -83,7 +83,7 @@ def install(target, state, tag, sha, files, replace_existing=False):
         if not target.is_dir(): raise ValueError("Destination is not a directory")
         marker = target / MARKER
         if marker.is_symlink(): raise ValueError("Refusing symlink marker")
-        old = json.loads(marker.read_text()) if marker.is_file() else None
+        old = json.loads(marker.read_text(encoding="utf-8")) if marker.is_file() else None
         if old and old.get("repository") == REPO:
             if version(tag) < version(old["tag"]): raise ValueError("Refusing version downgrade")
             if current_manifest(target) != old["files"]: raise ValueError("Local changes detected; inspect manually")
@@ -102,7 +102,7 @@ def install(target, state, tag, sha, files, replace_existing=False):
             dst = stage / name
             dst.parent.mkdir(parents=True,exist_ok=True)
             dst.write_bytes(data)
-        (stage / MARKER).write_text(json.dumps({"repository":REPO,"tag":tag,"archive_sha256":sha,"files":manifest(files)},indent=2))
+        (stage / MARKER).write_text(encoding="utf-8",data=json.dumps({"repository":REPO,"tag":tag,"archive_sha256":sha,"files":manifest(files)},indent=2))
         if target.exists():
             folder = state / "backups" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
             folder.mkdir(parents=True)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Plate-free HTTPS probes; never interpret HTTP status as fee-query success."""
-import argparse, concurrent.futures, json, re, urllib.request, urllib.error, urllib.parse
+import argparse, concurrent.futures, datetime, json, re, socket, ssl, urllib.request, urllib.error, urllib.parse
 from pathlib import Path
 REG=Path(__file__).resolve().parents[1]/"references"/"parking-sources.json"
 # Published releases are the only version authority. No account token or plate.
@@ -14,7 +14,7 @@ def tag_tuple(tag):
     if not m: raise ValueError("invalid version")
     return tuple(map(int,m.groups()))
 def installed_version():
-    markers=re.findall(r"(?m)^<!-- skill-version: (v[^\s]+) -->$", (REG.parents[0].parent/"SKILL.md").read_text())
+    markers=re.findall(r"(?m)^<!-- skill-version: (v[^\s]+) -->$", (REG.parents[0].parent/"SKILL.md").read_text(encoding="utf-8"))
     if len(markers)!=1: raise ValueError("missing or duplicate install version")
     tag_tuple(markers[0])
     return markers[0]
@@ -102,15 +102,155 @@ def version_self_test():
     finally: globals()["release_metadata"]=original
     print("Offline version tests: PASS")
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self,*a,**k): return None
+def source_opener():
+    """No redirects. Full chain and hostname verification stay on; only the RFC 5280 strict flag
+    (default since Python 3.13) is cleared, because Taiwan government CA chains lack a Subject Key
+    Identifier and would otherwise fail on every .gov.tw host."""
+    ctx=ssl.create_default_context()
+    ctx.verify_flags&=~getattr(ssl,"VERIFY_X509_STRICT",0)
+    return urllib.request.build_opener(NoRedirect,urllib.request.HTTPSHandler(context=ctx))
+# ---- Plate host allowlist -------------------------------------------------
+# Hard-coded on purpose: the registry cannot widen these by itself. CI asserts
+# the registry's informative copies match.
+GOV_SUFFIXES=(".gov.tw",".gov.taipei")
+EVIDENCE_HOSTS=("tdx.transportdata.tw",)
+ALLOWED=("allowed_government","allowed_contractor")
+COOLING_DAYS=21  # a newly listed contractor host receives no plate until this many days after it was added
+RDAP={".tw":"https://ccrdap.twnic.tw/tw/domain/",".com":"https://rdap.verisign.com/com/v1/domain/"}
+def today(): return datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).date()
+def registrable_domain(host):
+    """Domain whose registration can be watched, or None for shared cloud hosts."""
+    labels=host.split(".")
+    if host.endswith(".amazonaws.com"): return None
+    if re.search(r"\.(com|org|net|idv)\.tw$",host) and len(labels)>=3: return ".".join(labels[-3:])
+    if host.endswith((".tw",".com")) and len(labels)>=2: return ".".join(labels[-2:])
+    return None
+def canonical(url):
+    """https://host/path with no port, query or fragment; None if the path could hide another destination."""
+    scheme,host=url_host(url)
+    if host is None: return None
+    p=urllib.parse.urlsplit(url)
+    if p.port is not None or re.search(r"(^|/)\.{1,2}(/|$)|//|%2e|%2f|%5c|%00|;",p.path,re.I): return None
+    return f"{scheme}://{host}{p.path or '/'}"
+def load_registry(): return json.loads(REG.read_text(encoding="utf-8"))
+def is_gov(host): return any(host.endswith(s) and len(host)>len(s) for s in GOV_SUFFIXES)
+def url_host(url):
+    """Hostname of a strictly formed URL, else None. Rejects userinfo, backslashes, whitespace and control characters."""
+    if not isinstance(url,str) or re.search(r"[\\\s\x00-\x1f\x7f@]",url): return None,None
+    try: p=urllib.parse.urlsplit(url); host=(p.hostname or "").lower().rstrip("."); p.port
+    except ValueError: return None,None
+    if not re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+",host): return None,None
+    return p.scheme,host
+def plate_urls(source):
+    """Every registry URL that could receive a plate: (kind,url)."""
+    out=[("web",source["web"])]+[("web_alternative",u) for u in source.get("web_alternatives",[])]
+    if source.get("api_template"): out.append(("api",source["api_template"]))
+    return out
+def registered_hosts(reg):
+    return {url_host(u)[1] for s in reg["sources"] for _,u in plate_urls(s)}-{None}
+def plate_host_status(url,reg,on=None):
+    """Decide whether a plate may be sent to this URL. Only ALLOWED statuses permit it."""
+    scheme,host=url_host(url)
+    if host is None: return "invalid_url"
+    if scheme!="https": return "blocked_plain_http"
+    policy=reg["plate_host_policy"]
+    if host in policy["quarantined_hosts"]: return "quarantined"
+    if host not in registered_hosts(reg): return "not_in_registry"
+    if is_gov(host): return "allowed_government"
+    entry=policy["contractor_hosts"].get(host)
+    if entry is None: return "not_allowlisted"
+    # Contractor hosts are locked to exact URL prefixes, not the whole host.
+    target=canonical(url)
+    if target is None or not any(target.startswith(prefix) for prefix in entry.get("allowed_prefixes",[])): return "path_not_allowlisted"
+    try: active=datetime.date.fromisoformat(entry["active_from"])
+    except (KeyError,TypeError,ValueError): return "cooling_off"
+    return "allowed_contractor" if (on or today())>=active else "cooling_off"
+def allowlist_report(reg):
+    rows=[]
+    for s in reg["sources"]:
+        allowed=[];refused=[]
+        for kind,u in plate_urls(s):
+            st=plate_host_status(u,reg)
+            (allowed if st in ALLOWED else refused).append({"kind":kind,"url":u,"status":st})
+        rows.append({"id":s["id"],"county":s["county"],"scope":s["scope"],"plate_allowed":allowed,"plate_refused":refused})
+    return rows
+def check_host(value,reg):
+    url=value if "://" in value else "https://"+value
+    st=plate_host_status(url,reg)
+    result={"host":url_host(url)[1],"status":st,"plate_allowed":st in ALLOWED}
+    entry=reg["plate_host_policy"]["contractor_hosts"].get(result["host"])
+    if entry: result.update(allowed_prefixes=entry.get("allowed_prefixes",[]),active_from=entry.get("active_from"))
+    return result
+def observe_identity(host):
+    """Plate-free signals that change when a host or its domain changes hands."""
+    ctx=ssl.create_default_context(); ctx.verify_flags&=~getattr(ssl,"VERIFY_X509_STRICT",0)
+    with ctx.wrap_socket(socket.create_connection((host,443),timeout=15),server_hostname=host) as s: cert=s.getpeercert()
+    seen={"tls_issuer":dict(x[0] for x in cert["issuer"]).get("organizationName")}
+    domain=registrable_domain(host)
+    if domain:
+        base=next(v for k,v in RDAP.items() if domain.endswith(k))
+        req=urllib.request.Request(base+domain,headers={"User-Agent":"ParkingSourceVerification/1.0","Accept":"application/rdap+json"})
+        with urllib.request.build_opener(NoRedirect).open(req,timeout=20) as res: data=json.loads(res.read(1_000_000))
+        seen["registered"]=next(e["eventDate"][:10] for e in data["events"] if e.get("eventAction")=="registration")
+        seen["nameservers"]=sorted(n["ldhName"].lower().rstrip(".") for n in data.get("nameservers",[]))
+    return seen
+def identity_probe(item):
+    host,entry=item
+    row={"id":"identity:"+host,"classification":"unverified"}
+    try: seen=observe_identity(host)
+    except Exception as e: return {**row,"classification":"network_or_tls_error","error_type":type(e).__name__}
+    changed=sorted(k for k in set(seen)|set(entry.get("identity",{})) if seen.get(k)!=entry.get("identity",{}).get(k))
+    return {**row,"classification":"identity_changed" if changed else "identity_unchanged","changed":changed}
+def evidence_probe(item):
+    """Plate-free: does the government/TDX evidence page still name the contractor host?"""
+    host,entry=item; url=entry["evidence"]
+    row={"id":"evidence:"+host,"url":url,"classification":"unverified"}
+    scheme,ev=url_host(url)
+    if scheme!="https" or ev is None or not (is_gov(ev) or ev in EVIDENCE_HOSTS): return {**row,"classification":"evidence_not_government"}
+    if entry.get("evidence_check")=="browser_only": return {**row,"classification":"evidence_requires_browser"}
+    try:
+        req=urllib.request.Request(url,headers={"User-Agent":"ParkingSourceVerification/1.0","Accept":"text/html,application/json"})
+        with source_opener().open(req,timeout=20) as res:
+            page=res.read(2_000_000).decode("utf-8",errors="replace").lower()
+        return {**row,"http":res.status,"classification":"evidence_lists_host" if host in page else "evidence_host_not_found"}
+    except urllib.error.HTTPError as e:
+        return {**row,"http":e.code,"classification":"redirect_needs_verification" if 300<=e.code<400 else "http_error_or_access_restriction"}
+    except Exception as e: return {**row,"classification":"network_or_tls_error","error_type":type(e).__name__}
+def allowlist_self_test():
+    reg={"plate_host_policy":{"contractor_hosts":{"ok.example.com.tw":{"allowed_prefixes":["https://ok.example.com.tw/x/"],"active_from":"2027-01-22"},"new.example.com.tw":{"allowed_prefixes":["https://new.example.com.tw/"],"active_from":"2027-03-01"}},"quarantined_hosts":{"bad.example.com.tw":{}}},
+         "sources":[{"id":"a","web":"https://park.city.gov.tw/q","web_alternatives":["https://bad.example.com.tw/"],"api_template":"https://ok.example.com.tw/x/{CarID}"},
+                    {"id":"b","web":"https://other.example.com.tw/"},{"id":"d","web":"https://new.example.com.tw/q","web_alternatives":["https://ok.example.com.tw/other/"]},{"id":"c","web":"http://plain.city.gov.tw/"}]}
+    want={"https://park.city.gov.tw/q":"allowed_government","https://PARK.city.gov.tw./q":"allowed_government",
+          "https://ok.example.com.tw/x/{CarID}":"allowed_contractor","https://bad.example.com.tw/":"quarantined",
+          "https://other.example.com.tw/":"not_allowlisted","http://plain.city.gov.tw/":"blocked_plain_http",
+          "https://unlisted.gov.tw/":"not_in_registry","https://evil.example.com/":"not_in_registry",
+          "https://park.city.gov.tw.evil.example.com/":"not_in_registry","https://evilgov.tw/":"not_in_registry",
+          "https://park.city.gov.tw@evil.example.com/":"invalid_url","https://evil.example.com\\@park.city.gov.tw/":"invalid_url",
+          "https://park.city.gov.tw /q":"invalid_url","https://gov.tw/":"not_in_registry","park.city.gov.tw":"invalid_url","":"invalid_url",None:"invalid_url"}
+    want.update({"https://ok.example.com.tw/other/":"path_not_allowlisted","https://ok.example.com.tw/":"path_not_allowlisted",
+          "https://ok.example.com.tw/x/../other/":"path_not_allowlisted","https://ok.example.com.tw/x/%2e%2e/other":"path_not_allowlisted",
+          "https://ok.example.com.tw/x//evil":"path_not_allowlisted","https://ok.example.com.tw:8443/x/a":"path_not_allowlisted",
+          "https://ok.example.com.tw/x/a?b=1":"allowed_contractor","https://new.example.com.tw/q":"cooling_off"})
+    day=datetime.date(2027,2,1)
+    for url,status in want.items():
+        got=plate_host_status(url,reg,day)
+        assert got==status,(url,got,status)
+    assert plate_host_status("https://ok.example.com.tw/x/{CarID}",reg,datetime.date(2027,1,21))=="cooling_off"
+    assert plate_host_status("https://new.example.com.tw/q",reg,datetime.date(2027,3,1))=="allowed_contractor"
+    assert check_host("park.city.gov.tw",reg)["plate_allowed"] and not check_host("evil.example.com",reg)["plate_allowed"]
+    assert registrable_domain("a.b.example.com.tw")=="example.com.tw" and registrable_domain("x.acme.com")=="acme.com" and registrable_domain("id.execute-api.ap-southeast-1.amazonaws.com") is None
+    assert not is_gov("gov.tw") and not is_gov("xgov.tw") and is_gov("a.gov.taipei")
+    print("Offline allowlist tests: PASS")
+
 def probe(s):
     url=s["web"]
     row={"id":s["id"],"url":url,"classification":"unverified"}
     if urllib.parse.urlparse(url).scheme!="https": return {**row,"classification":"non_https"}
     try:
         # Do not automatically visit a different destination; inspect any redirect separately.
-        class NoRedirect(urllib.request.HTTPRedirectHandler):
-            def redirect_request(self,*a,**k): return None
-        opener=urllib.request.build_opener(NoRedirect)
+        opener=source_opener()
         req=urllib.request.Request(url,headers={"User-Agent":"ParkingSourceVerification/1.0","Accept":"text/html,application/xhtml+xml"})
         with opener.open(req,timeout=12) as res:
             page=res.read(500000).decode("utf-8",errors="replace")
@@ -121,19 +261,30 @@ def probe(s):
         return {**row,"http":e.code,"classification":"redirect_needs_verification" if 300<=e.code<400 else "http_error_or_access_restriction","redirect":e.headers.get("Location") if 300<=e.code<400 else None}
     except Exception as e: return {**row,"classification":"network_or_tls_error","error_type":type(e).__name__}
 def main():
-    p=argparse.ArgumentParser(); p.add_argument("--only",nargs="+"); p.add_argument("--api-docs",action="store_true",help="also probe HTTPS documentation without any plate"); p.add_argument("--check-version",action="store_true",help="plate-free release preflight"); p.add_argument("--version-self-test",action="store_true"); args=p.parse_args()
+    p=argparse.ArgumentParser(); p.add_argument("--only",nargs="+"); p.add_argument("--api-docs",action="store_true",help="also probe HTTPS documentation without any plate"); p.add_argument("--check-version",action="store_true",help="plate-free release preflight"); p.add_argument("--version-self-test",action="store_true"); p.add_argument("--evidence",action="store_true",help="also check that evidence pages still name each contractor host"); p.add_argument("--list-allowed",action="store_true",help="print which registry URLs may receive a plate"); p.add_argument("--check-host",metavar="HOST_OR_URL",help="may a plate be sent to this host? never include a plate"); p.add_argument("--allowlist-self-test",action="store_true"); p.add_argument("--print-identity",action="store_true",help="maintainers: observed identity of each contractor host, to record in the registry"); args=p.parse_args()
     if args.version_self_test: version_self_test(); return
+    if args.allowlist_self_test: allowlist_self_test(); return
+    if args.print_identity: print(json.dumps({h:observe_identity(h) for h in sorted(load_registry()["plate_host_policy"]["contractor_hosts"])},ensure_ascii=False,indent=2)); return
+    if args.list_allowed: print(json.dumps(allowlist_report(load_registry()),ensure_ascii=False,indent=2)); return
+    if args.check_host is not None:
+        result=check_host(args.check_host,load_registry())
+        print(json.dumps(result,ensure_ascii=False))
+        raise SystemExit(0 if result["plate_allowed"] else 12)
     if args.check_version:
         result=check_version()
         print(json.dumps(result,ensure_ascii=False,indent=2))
         raise SystemExit(0 if result["status"]=="current" else 10 if result["status"]=="update_required" else 11)
-    rows=json.loads(REG.read_text())["sources"]
+    reg=load_registry(); rows=reg["sources"]
     if args.only:
         unknown=set(args.only)-{r["id"] for r in rows}
         if unknown:p.error("unknown source IDs")
         rows=[r for r in rows if r["id"] in args.only]
     if args.api_docs:
         rows=rows+[{"id":r["id"]+":api-doc","web":r["api_documentation"]} for r in rows if r.get("api_documentation","").startswith("https:")]
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex: result=list(ex.map(probe,rows))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+        result=list(ex.map(probe,rows))
+        if args.evidence and not args.only:
+            result+=list(ex.map(evidence_probe,sorted(reg["plate_host_policy"]["contractor_hosts"].items())))
+            result+=list(ex.map(identity_probe,sorted(reg["plate_host_policy"]["contractor_hosts"].items())))
     print(json.dumps(result,ensure_ascii=False,indent=2))
 if __name__=="__main__":main()
