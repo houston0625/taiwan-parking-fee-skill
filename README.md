@@ -94,7 +94,7 @@ python3 scripts/query-parking-fees.py --sources <已驗證來源ID> --vehicle C
 - [Public source health check](../../actions/workflows/source-health.yml)：每週一 09:30（臺灣時間）及手動執行，無車牌探測公開網頁/API 文件，異常記入 Actions 摘要，並建立或更新單一 bot-owned GitHub Issue；探測恢復時關閉該 Issue。HTTP 結果不是欠費結果。
 - [Publish skill release](../../actions/workflows/release.yml)：main 的 `VERSION` 變更或手動執行時，先通過測試，再發佈對應版本 ZIP、SHA-256 與 CHANGELOG。既有版本不覆寫；0.x 版本標示為 prerelease。
 
-版本規則：`MAJOR.MINOR.PATCH`。修復用 PATCH，功能增補用 MINOR，重大不相容變更用 MAJOR。維護時同步修改 `VERSION` 及 `CHANGELOG.md`，提交 main 後自動發布；如 Actions 未成功執行，可由 Actions 手動 Run workflow。
+版本規則：`MAJOR.MINOR.PATCH`。修復用 PATCH，功能增補用 MINOR，重大不相容變更用 MAJOR。維護時同步修改 `VERSION`、`SKILL.md` 的 `<!-- skill-version: vX.Y.Z -->` 標記及 `CHANGELOG.md`，提交 main 後自動發布；如 Actions 未成功執行，可由 Actions 手動 Run workflow。
 
 ## License
 
@@ -124,7 +124,7 @@ cd taiwan-parking-fee-skill
 bash scripts/install-sync-wsl.sh
 ```
 
-同樣可在首次接管時加 `--replace-existing`。WSL 須保持運作並啟用 cron，否則不會按時執行；Windows 與 WSL 是獨立的 home 目錄，按實際使用環境分別安裝。排程使用本機複製的同步工具，工具自身更新需重新執行安裝腳本。只想手動安裝特定版本時：`python3 scripts/sync-release.py --version v0.2.0`；若只接受正式非預覽版則加 `--stable-only`（尚未有正式版時會停止）。
+同樣可在首次接管時加 `--replace-existing`。WSL 須保持運作並啟用 cron，否則不會按時執行；Windows 與 WSL 是獨立的 home 目錄，按實際使用環境分別安裝。排程使用本機複製的同步工具，工具自身更新需重新執行安裝腳本。只想手動安裝特定版本時：`python3 scripts/sync-release.py --version v0.4.0`；若只接受正式非預覽版則加 `--stable-only`（尚未有正式版時會停止）。
 
 停止排程：Windows 工作排程器停用 `TaiwanParkingSkillSync`；WSL 用 `crontab -e` 移除標有 `taiwan-parking-skill-sync` 的一行。不要重複使用其他 Skill 更新工具覆寫相同目錄。
 
@@ -133,3 +133,15 @@ ChatGPT / Claude 網頁版仍以 Release ZIP 安裝，發布通知可由 ChatGPT
 ### 選用：每週主動查詢
 
 首次使用時 Agent 會先詢問未提供的車牌（預設汽車），並說明可選擇每週自動查詢（需平台支援私人排程）。使用者可以選擇每週完整回報，或只在有確認待繳費用時通知；另可選擇是否在查詢失敗/不完整時收到提醒。預設關閉，須取得使用者同意、確認每週時間與私人排程保存必要車牌的方式才建立。GitHub Actions 的公開來源健康檢查不處理個人車牌，與使用者自行啟用的私人查詢排程完全分離。
+
+## 每次查詢前的版本預檢（v0.4.0 起）
+
+每次查詢（含 Dot、私人排程）**先確認 GitHub Release**，安裝版本取自 `SKILL.md` 的 `skill-version` 標記。用以下命令進行不含車牌的版本檢查：
+
+```bash
+python3 scripts/validate-sources.py --check-version
+```
+
+輸出 JSON：`current`（目前版本）、`update_required`（需要更新）、`unverified`（檢查失敗、缺檔或版本不一致）。只有 `current` 允許程式繼續；其他狀態結束碼非零。CLI 的 `query-parking-fees.py` 同樣在讀取車牌前強制檢查，不提供略過參數。Agent 若不能執行 Python，可透過 GitHub 連接器讀取完整 Releases 清單，遵循 SKILL.md 的相同規則。版本檢查與更新不傳車牌，不是欠費查詢。
+
+若有新版，先查閱變更、取得更新授權，再經平台正式流程安裝比對 SHA-256 的發布 ZIP；有既有授權及可用安裝工具才自動更新，無權限或無法驗證時停下並提供人工更新指引。不追蹤 main 或無人審核地執行遠端程式。v0.3.0 及更早的舊安裝須先手動更新一次；無法遠端強制修改別人的 Dot。維護者發布新版時，必須同步更新 `VERSION`、SKILL.md 版本標記、CHANGELOG，CI 會檢查一致性。

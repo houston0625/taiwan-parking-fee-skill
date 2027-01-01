@@ -152,6 +152,9 @@ def main():
         data = asset(filename)
         if digest(data)!=checksum[0]: raise ValueError("SHA-256 mismatch")
         files = unpack(data)
+        if version(tag) >= (0,4,0):
+            markers = re.findall(rb"(?m)^<!-- skill-version: (v[0-9]+\.[0-9]+\.[0-9]+) -->$", files["SKILL.md"])
+            if markers != [tag.encode("ascii")]: raise ValueError("Archive version marker mismatch")
         targets = {"codex":home/".agents"/"skills"/NAME,"claude":home/".claude"/"skills"/NAME}
         for target in targets if args.target=="both" else [args.target]:
             print(f"{target}: {install(targets[target],state,tag,checksum[0],files,args.replace_existing)}")

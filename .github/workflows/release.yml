@@ -21,6 +21,7 @@ jobs:
       - name: Test and build versioned archive
         run: |
           python3 scripts/query-parking-fees.py --self-test
+          python3 scripts/validate-sources.py --version-self-test
           python3 scripts/test-source-health.py
           python3 scripts/sync-release.py --self-test
           python3 scripts/check-release.py --out dist

@@ -62,13 +62,29 @@ def self_test():
     result.update(TotalAmount=50,TotalCount=1,Bills=[])
     assert interpret(response,p,v)["amount"]==50
     assert interpret(response,"OTHER-000",v)["status"]=="response_mismatch"
-    print("Offline parser tests: PASS")
+    # Direct CLI must stop before reading stdin when the version is not confirmed.
+    import io, runpy
+    from unittest.mock import patch
+    source=next(s["id"] for s in json.loads(REG.read_text())["sources"] if s.get("api_format")=="TDX-V1" and s.get("api_use")!="blocked_plain_http")
+    for status,code in [("update_required",10),("unverified",11)]:
+        with patch.object(sys,"argv",["query-parking-fees.py","--sources",source]), patch.object(runpy,"run_path",return_value={"check_version":lambda:{"status":status}}), patch.object(sys,"stderr",io.StringIO()), patch.object(sys,"stdin") as stdin, patch.object(getpass,"getpass",side_effect=AssertionError("plate prompt reached")):
+            stdin.isatty.side_effect=AssertionError("plate input reached")
+            try: main()
+            except SystemExit as exc: assert exc.code==code
+            else: raise AssertionError("version gate did not block")
+    print("Offline parser and mandatory version gate tests: PASS")
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("--sources",nargs="+");p.add_argument("--vehicle",choices=["C","M","O"],default="C");p.add_argument("--self-test",action="store_true");args=p.parse_args()
     if args.self_test:self_test();return
     if not args.sources:p.error("select only endpoints verified in this run")
     registry={s["id"]:s for s in json.loads(REG.read_text())["sources"] if s.get("api_format")=="TDX-V1" and s.get("api_use")!="blocked_plain_http"}
     if set(args.sources)-registry.keys():p.error("unknown or unsupported API source")
+    # Defense in depth: even direct CLI use checks the published version before reading a plate.
+    import runpy
+    result=runpy.run_path(str(Path(__file__).with_name("validate-sources.py")))["check_version"]()
+    if result["status"]!="current":
+        print(json.dumps({"status":"version_preflight_blocked","version_check":result},ensure_ascii=False),file=sys.stderr)
+        raise SystemExit(10 if result["status"]=="update_required" else 11)
     plate=norm(getpass.getpass("Authorized plate: ") if sys.stdin.isatty() else sys.stdin.readline())
     if not re.fullmatch(r"[A-Z0-9\u3400-\u9fff-]{2,16}",plate):p.error("invalid plate format")
     for i,id in enumerate(dict.fromkeys(args.sources)):

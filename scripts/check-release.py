@@ -25,6 +25,9 @@ def check():
             raise ValueError(f"Missing file or symlink: {filename}")
     if not re.search(r"(?m)^name: " + re.escape(SKILL_NAME) + r"$", (ROOT / "SKILL.md").read_text()):
         raise ValueError("Unexpected skill name")
+    markers = re.findall(r"(?m)^<!-- skill-version: (v[0-9]+\.[0-9]+\.[0-9]+) -->$", (ROOT / "SKILL.md").read_text())
+    if markers != ["v" + version]:
+        raise ValueError("SKILL.md skill-version marker must match VERSION exactly")
     rows = json.loads((ROOT / "references/parking-sources.json").read_text())["sources"]
     if set(row["county"] for row in rows) != COUNTIES:
         raise ValueError("Registry must cover all 22 counties")
