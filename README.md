@@ -7,7 +7,7 @@ An Agent Skill for checking authorized vehicles' unpaid public roadside parking 
 ## 功能
 
 - 收錄臺灣 22 縣市、26 個網頁入口（包含部分地方獨立收費系統）及 21 個 TDX 目錄 API 端點。
-- 每次查詢前檢查官方網址、API、主管機關及帳務涵蓋範圍；經官方證據確認的異動可更新來源清單。
+- 每次查詢前檢查官方網址、API、主管機關及帳務涵蓋範圍；經官方證據確認的異動只透過 GitHub PR 更新來源清單（不直接改 main）。
 - API 優先；不支援或失敗時改用官方網站，驗證碼或登入限制需要人工協助。
 - 分開標記無欠費、有欠費、部分查詢、來源失敗及需人工驗證，不將失敗當作零元欠費。
 - 區分一般停車單、逾期及催繳單，避免重複金額。
@@ -91,7 +91,7 @@ python3 scripts/query-parking-fees.py --sources <已驗證來源ID> --vehicle C
 ## 自動測試、來源健康檢查及版本發布
 
 - [Skill CI](../../actions/workflows/ci.yml)：main 分支更新、PR、手動執行時，檢查解析器和來源清單、版本資訊；全程離線，不使用車牌。
-- [Public source health check](../../actions/workflows/source-health.yml)：每週一 09:30（臺灣時間）及手動執行，無車牌探測公開網頁/API 文件，異常記入 Actions 摘要而不自動改寫來源。
+- [Public source health check](../../actions/workflows/source-health.yml)：每週一 09:30（臺灣時間）及手動執行，無車牌探測公開網頁/API 文件，異常記入 Actions 摘要，並建立或更新單一 bot-owned GitHub Issue；探測恢復時關閉該 Issue。HTTP 結果不是欠費結果。
 - [Publish skill release](../../actions/workflows/release.yml)：main 的 `VERSION` 變更或手動執行時，先通過測試，再發佈對應版本 ZIP、SHA-256 與 CHANGELOG。既有版本不覆寫；0.x 版本標示為 prerelease。
 
 版本規則：`MAJOR.MINOR.PATCH`。修復用 PATCH，功能增補用 MINOR，重大不相容變更用 MAJOR。維護時同步修改 `VERSION` 及 `CHANGELOG.md`，提交 main 後自動發布；如 Actions 未成功執行，可由 Actions 手動 Run workflow。
@@ -99,3 +99,33 @@ python3 scripts/query-parking-fees.py --sources <已驗證來源ID> --vehicle C
 ## License
 
 本專案程式碼與自撰說明採 [MIT License](LICENSE)。政府資料、API、商標及委外服務仍各自受其原始授權、條款及適用規範約束。
+
+## 唯一原始碼與維護流程
+
+**GitHub `houston0625/taiwan-parking-fee-skill` 是唯一 Skill 原始碼來源。** 本機與雲端安裝均為發布副本，不反向同步、不直接修改安裝副本。官方來源異常由 Actions 維護單一追蹤 Issue；維護者的 ChatGPT 排程可研究官方公告並提出修復 PR（僅在證據充分時，保留舊網址及佐證、不自動合併）。需要人工驗證時保留 Issue，不猜測端點。合併前確認涵蓋範圍、CI 及版本；合併後由 Release Workflow 發行。GitHub Issue、PR、排程及 CI 不使用任何車牌或帳務資料。
+
+### 自動同步已發布版本（Windows / WSL）
+
+從信任的 GitHub checkout 執行安裝腳本一次（需要 Python 3；Windows 需要工作排程器，WSL 需安裝並啟用 cron）。同步每日當地時間 10:00，從公開 GitHub Release 選擇最高語意版本、包含已發布的 0.x 預覽版，不追蹤 main。程式檢查 ZIP 的 SHA-256、固定檔案清單、安全路徑與檔案大小，不執行下載的 Skill 程式。SHA-256 是完整性檢查，不是獨立發布者簽章；更新仍須信任本 Repository 的發布流程。同步會偵測受管理的本機修改、拒絕降版或同版本內容異動，替換前備份在 `~/.parking-skill-sync/backups/`。
+
+Windows PowerShell（一般使用者）：
+
+```powershell
+git clone https://github.com/houston0625/taiwan-parking-fee-skill.git
+cd taiwan-parking-fee-skill
+.\scripts\install-sync-windows.ps1
+```
+
+若已有未受管理的同名 Skill，先確認內容與備份需求，再使用 `-ReplaceExisting` 一次；腳本不會在例行排程自動覆蓋未知安裝。WSL/Linux（一般使用者）：
+
+```bash
+git clone https://github.com/houston0625/taiwan-parking-fee-skill.git
+cd taiwan-parking-fee-skill
+bash scripts/install-sync-wsl.sh
+```
+
+同樣可在首次接管時加 `--replace-existing`。WSL 須保持運作並啟用 cron，否則不會按時執行；Windows 與 WSL 是獨立的 home 目錄，按實際使用環境分別安裝。排程使用本機複製的同步工具，工具自身更新需重新執行安裝腳本。只想手動安裝特定版本時：`python3 scripts/sync-release.py --version v0.2.0`；若只接受正式非預覽版則加 `--stable-only`（尚未有正式版時會停止）。
+
+停止排程：Windows 工作排程器停用 `TaiwanParkingSkillSync`；WSL 用 `crontab -e` 移除標有 `taiwan-parking-skill-sync` 的一行。不要重複使用其他 Skill 更新工具覆寫相同目錄。
+
+ChatGPT / Claude 網頁版仍以 Release ZIP 安裝，發布通知可由 ChatGPT 定期檢查 GitHub Releases；不承諾網頁版原生自動安裝。
