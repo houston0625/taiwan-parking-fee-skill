@@ -1,0 +1,10 @@
+# Local secrets and sensitive runtime output
+.env
+.env.*
+*.log
+__pycache__/
+*.py[cod]
+.venv/
+output/
+reports/
+private/

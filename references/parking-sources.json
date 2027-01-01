@@ -1,0 +1,705 @@
+{
+  "source_catalog": "https://tdx.transportdata.tw/data-service/parkingFee",
+  "review_date": "2027-01-01",
+  "scope": "public roadside only; coverage not established by entry presence",
+  "sources": [
+    {
+      "id": "tpe",
+      "county": "臺北市",
+      "scope": "county-baseline",
+      "web": "https://parkingfee.pma.gov.taipei/",
+      "authority_evidence": "https://www.gov.taipei/News_Content.aspx?n=F0DDAF49B89E9413&s=63C943B71D00DF0D",
+      "initial_evidence": "form_seen",
+      "note": "驗證碼；只取路邊，核對是否含催繳",
+      "initial_review_date": "2027-01-01",
+      "api_template": "https://trafficapi.pma.gov.taipei/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_format": "TDX-V1",
+      "api_documentation": "https://trafficapi.pma.gov.taipei/swagger/ui/index#/PayBill",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "requires_current_validation",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "initial_api_doc_probe": {
+        "date": "2027-01-01",
+        "http": 200,
+        "classification": "page_reachable_needs_inspection",
+        "note": "documentation page only; not API completion or schema verification"
+      }
+    },
+    {
+      "id": "nwt",
+      "county": "新北市",
+      "scope": "county-baseline",
+      "web": "https://parkweb.traffic.ntpc.gov.tw/pad02.aspx",
+      "authority_evidence": "https://parkweb.traffic.ntpc.gov.tw/",
+      "initial_evidence": "form_seen",
+      "note": "核對逾期及催繳",
+      "initial_review_date": "2027-01-01",
+      "api_template": "https://trafficapi.traffic.ntpc.gov.tw/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_format": "TDX-V1",
+      "api_documentation": "https://trafficapi.traffic.ntpc.gov.tw/swagger/ui/index",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "requires_current_validation",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "initial_api_doc_probe": {
+        "date": "2027-01-01",
+        "http": 200,
+        "classification": "page_reachable_needs_inspection",
+        "note": "documentation page only; not API completion or schema verification"
+      }
+    },
+    {
+      "id": "tao",
+      "county": "桃園市",
+      "scope": "county-baseline",
+      "web": "https://www.mpay.tycg.gov.tw/TYCGPayWeb/portal/PAY001",
+      "authority_evidence": "https://epark.tycg.gov.tw/public/DeptInfo/PayOff",
+      "initial_evidence": "form_seen",
+      "note": "完成停車三小時後；05:00–07:00例行維護；驗證碼",
+      "initial_review_date": "2027-01-01",
+      "api_template": "https://bill-epark.tycg.gov.tw/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_documentation": "https://bill-epark.tycg.gov.tw/Parking/swagger/ui/index#/",
+      "api_format": "TDX-V1",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "requires_current_validation",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "initial_api_doc_probe": {
+        "date": "2027-01-01",
+        "http": 200,
+        "classification": "page_reachable_needs_inspection",
+        "note": "documentation page only; not API completion or schema verification"
+      }
+    },
+    {
+      "id": "txg",
+      "county": "臺中市",
+      "scope": "county-baseline",
+      "web": "https://tcparking.taichung.gov.tw/ParkWeb/PublicService/ParkingFee",
+      "authority_evidence": "https://tcparking.taichung.gov.tw/ParkWeb/PublicService/ParkingFee",
+      "initial_evidence": "form_seen",
+      "note": "驗證碼；移送案件需另確認；TDX所列服務為明文HTTP，禁送車牌；查證是否有正式HTTPS端點，否則官方HTTPS網頁補查。",
+      "initial_review_date": "2027-01-01",
+      "api_template": "http://tcparkingapi.taichung.gov.tw:8081/NationalParkingPayBillInquiry.Api/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_documentation": "http://tcparkingapi.taichung.gov.tw:8081/NationalParkingPayBillInquiry.Api/swagger/ui/index",
+      "api_format": "TDX-V1",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "blocked_plain_http",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      }
+    },
+    {
+      "id": "tnn",
+      "county": "臺南市",
+      "scope": "county-baseline",
+      "web": "https://citypark.tainan.gov.tw/tw/parking/arrears.aspx?menuid=Cnx6b%211%21FjmdU%3D",
+      "authority_evidence": "https://tnda.tainan.gov.tw/civilbook/page.asp?page=146",
+      "initial_evidence": "listed",
+      "note": "舊網址工具無法讀取；新資訊網首頁顯示已繳查詢，不可混淆；備援官方資訊網；TDX所列服務為明文HTTP，禁送車牌；查證是否有正式HTTPS端點，否則官方HTTPS網頁補查。",
+      "initial_review_date": "2027-01-01",
+      "api_template": "http://parkingbill.tainan.gov.tw/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_documentation": "http://parkingbill.tainan.gov.tw/Swagger/ui/index",
+      "api_format": "TDX-V1",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "blocked_plain_http",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "web_alternatives": [
+        "https://info-parking.tainan.gov.tw/"
+      ]
+    },
+    {
+      "id": "khh",
+      "county": "高雄市",
+      "scope": "county-baseline",
+      "web": "https://kpp.tbkc.gov.tw/",
+      "authority_evidence": "https://www.tbkc.gov.tw/Service/ParkingAndTowing/Parking",
+      "initial_evidence": "listed",
+      "note": "主管機關列查詢網；網頁待實測",
+      "initial_review_date": "2027-01-01",
+      "api_template": "https://kpp.tbkc.gov.tw/parking/V1/parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_documentation": "https://kpp.tbkc.gov.tw/TrafficPayBill/swagger/index.html",
+      "api_format": "TDX-V1",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "requires_current_validation",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "initial_api_doc_probe": {
+        "date": "2027-01-01",
+        "http": 200,
+        "classification": "page_reachable_needs_inspection",
+        "note": "documentation page only; not API completion or schema verification"
+      }
+    },
+    {
+      "id": "kee",
+      "county": "基隆市",
+      "scope": "county-baseline",
+      "web": "https://park.klcg.gov.tw/",
+      "authority_evidence": "https://park.klcg.gov.tw/FAQs",
+      "initial_evidence": "form_seen",
+      "note": "驗證碼；核對催繳查詢",
+      "initial_review_date": "2027-01-01",
+      "api_template": "https://park.klcg.gov.tw/TrafficPayBill/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_format": "TDX-V1",
+      "api_documentation": "https://park.klcg.gov.tw/TrafficPayBill/swagger/index.html",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "requires_current_validation",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "initial_api_doc_probe": {
+        "date": "2027-01-01",
+        "http": 200,
+        "classification": "page_reachable_needs_inspection",
+        "note": "documentation page only; not API completion or schema verification"
+      }
+    },
+    {
+      "id": "hsz",
+      "county": "新竹市",
+      "scope": "county-baseline",
+      "web": "https://dep-traffic.hccg.gov.tw/ch/home.jsp?id=37&parentpath=0%2C26",
+      "authority_evidence": "https://hisatisfy.hccg.gov.tw/ibusWeb/Goodsite/",
+      "initial_evidence": "candidate",
+      "note": "2026年12月系統升級；查最新官方網頁/TDX API，新竹通為備援線索；TDX目錄已列API。",
+      "initial_review_date": "2027-01-01",
+      "api_template": "https://histmp.hccg.gov.tw:5443/TrafficPayBill/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_documentation": "https://histmp.hccg.gov.tw:5443/TrafficPayBill/swagger/index.html",
+      "api_format": "TDX-V1",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "requires_current_validation",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "web_alternatives": [
+        "https://hispark.hccg.gov.tw/"
+      ],
+      "initial_api_doc_probe": {
+        "date": "2027-01-01",
+        "http": 503,
+        "classification": "http_error_or_access_restriction",
+        "note": "documentation page only; not API completion or schema verification"
+      }
+    },
+    {
+      "id": "hsq",
+      "county": "新竹縣",
+      "scope": "county-baseline",
+      "web": "https://hcpark.hchg.gov.tw/web",
+      "authority_evidence": "https://ibus.hsinchu.gov.tw/ibusWeb/Goodsite/",
+      "initial_evidence": "listed",
+      "note": "網站表單待實測；勿以北臺跨縣市連結即認定已查其他地區",
+      "initial_review_date": "2027-01-01",
+      "api_template": "https://hcpark.hchg.gov.tw/NationalParkingPayBillInquiry/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_documentation": "https://hcpark.hchg.gov.tw/NationalParkingPayBillInquiry/swagger/index.html",
+      "api_format": "TDX-V1",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "requires_current_validation",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "initial_api_doc_probe": {
+        "date": "2027-01-01",
+        "http": 200,
+        "classification": "page_reachable_needs_inspection",
+        "note": "documentation page only; not API completion or schema verification"
+      }
+    },
+    {
+      "id": "mia",
+      "county": "苗栗縣",
+      "scope": "county-baseline",
+      "web": "https://miaoliparking.jotangi.com.tw/",
+      "authority_evidence": "https://traffic.miaoli.gov.tw/News_Link.aspx?n=2401&sms=11450",
+      "initial_evidence": "form_seen",
+      "note": "新統一網含竹南部分路段；必須查證苗栗市/頭份/竹南及舊單是否全整併",
+      "initial_review_date": "2027-01-01",
+      "api_template": "https://miaoliparking.jotangi.com.tw/TrafficPayBill/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_documentation": "https://miaoliparking.jotangi.com.tw/TrafficPayBill/swagger/index.html",
+      "api_format": "TDX-V1",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "requires_current_validation",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "initial_api_doc_probe": {
+        "date": "2027-01-01",
+        "http": 200,
+        "classification": "page_reachable_needs_inspection",
+        "note": "documentation page only; not API completion or schema verification"
+      }
+    },
+    {
+      "id": "cha",
+      "county": "彰化縣",
+      "scope": "county-baseline",
+      "web": "https://chpark.chcg.gov.tw/",
+      "authority_evidence": "https://www.chcg.gov.tw/DTO/traffic/07other/main.aspx?main_id=42695",
+      "initial_evidence": "listed",
+      "note": "縣府公告確認網址；網頁待實測",
+      "initial_review_date": "2027-01-01",
+      "api_template": "https://chpark.chcg.gov.tw/TrafficPayBill/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_documentation": "https://chpark.chcg.gov.tw/TrafficPayBill/swagger/index.html",
+      "api_format": "TDX-V1",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "requires_current_validation",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "initial_api_doc_probe": {
+        "date": "2027-01-01",
+        "http": 200,
+        "classification": "page_reachable_needs_inspection",
+        "note": "documentation page only; not API completion or schema verification"
+      }
+    },
+    {
+      "id": "nan",
+      "county": "南投縣",
+      "scope": "county-baseline",
+      "web": "https://parking.nantou.gov.tw/ParkingFeeInquiry",
+      "authority_evidence": "https://www.ncpd.gov.tw/df_ufiles/traffic/%E5%8D%97%E6%8A%95%E7%B8%A3%E5%9F%94%E9%87%8C%E9%8E%AE%E5%85%AC%E6%89%80%20%E5%85%AC%E5%91%8A.pdf",
+      "initial_evidence": "listed",
+      "note": "官方公告確認主網域；直達路徑與各鎮涵蓋待實測",
+      "initial_review_date": "2027-01-01",
+      "api_template": "https://parking.nantou.gov.tw/TrafficPayBill/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_documentation": "https://parking.nantou.gov.tw/TrafficPayBill/swagger/index.html",
+      "api_format": "TDX-V1",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "requires_current_validation",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "initial_api_doc_probe": {
+        "date": "2027-01-01",
+        "http": 200,
+        "classification": "page_reachable_needs_inspection",
+        "note": "documentation page only; not API completion or schema verification"
+      }
+    },
+    {
+      "id": "yun",
+      "county": "雲林縣",
+      "scope": "county-baseline",
+      "web": "https://parking.yunlin.gov.tw/",
+      "authority_evidence": "https://dl.yunlin.gov.tw/News_Content.aspx?n=2829&s=616508",
+      "initial_evidence": "listed",
+      "note": "斗六另有委外平台，確認舊單及新路段",
+      "initial_review_date": "2027-01-01",
+      "api_template": "https://parking.yunlin.gov.tw/TrafficPayBill/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_documentation": "https://parking.yunlin.gov.tw/TrafficPayBill/swagger/index.html",
+      "api_format": "TDX-V1",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "requires_current_validation",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "initial_api_doc_probe": {
+        "date": "2027-01-01",
+        "http": 200,
+        "classification": "page_reachable_needs_inspection",
+        "note": "documentation page only; not API completion or schema verification"
+      }
+    },
+    {
+      "id": "cyi",
+      "county": "嘉義市",
+      "scope": "county-baseline",
+      "web": "https://parking.chiayi.gov.tw/cypark/",
+      "authority_evidence": "https://parking.chiayi.gov.tw/cypark/",
+      "initial_evidence": "form_seen",
+      "note": "資料上傳8至12小時，次日起查",
+      "initial_review_date": "2027-01-01",
+      "api_template": "https://parking.chiayi.gov.tw/cypark/api/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_format": "TDX-V1",
+      "api_documentation": "https://parking.chiayi.gov.tw/cypark/api/swagger/index.html",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "requires_current_validation",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "initial_api_doc_probe": {
+        "date": "2027-01-01",
+        "http": 200,
+        "classification": "page_reachable_needs_inspection",
+        "note": "documentation page only; not API completion or schema verification"
+      }
+    },
+    {
+      "id": "cyq",
+      "county": "嘉義縣",
+      "scope": "county-baseline",
+      "web": "https://chiayi.greenparking.com.tw/chiayi/query",
+      "authority_evidence": "https://chiayi.greenparking.com.tw/chiayi/query",
+      "initial_evidence": "form_seen",
+      "note": "委外指定來源須從縣府最新公告佐證；舊 www.greenparking.com.tw/chiayi/query 為候選",
+      "initial_review_date": "2027-01-01",
+      "api_template": "https://8voc0wuf1g.execute-api.ap-southeast-1.amazonaws.com/default/chiayi/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_documentation": "https://zsdoimhoie.execute-api.ap-southeast-1.amazonaws.com/prod/swagger/%7Bproxy+%7D",
+      "api_format": "TDX-V1",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "requires_current_validation",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "web_alternatives": [
+        "https://www.greenparking.com.tw/chiayi/query"
+      ],
+      "initial_api_doc_probe": {
+        "date": "2027-01-01",
+        "http": 200,
+        "classification": "page_reachable_needs_inspection",
+        "note": "documentation page only; not API completion or schema verification"
+      }
+    },
+    {
+      "id": "pif",
+      "county": "屏東縣",
+      "scope": "county-baseline",
+      "web": "https://pingtung.greenparking.com.tw/Pingtung/Query/Index",
+      "authority_evidence": "https://www.pthg.gov.tw/traffic/cp.aspx?n=C37BB41135EC2410",
+      "initial_evidence": "form_seen",
+      "note": "委外；逾期可能只能由其他管道補查",
+      "initial_review_date": "2027-01-01",
+      "api_template": "https://8voc0wuf1g.execute-api.ap-southeast-1.amazonaws.com/default/pingtung/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_documentation": "https://2qdy2yltvc.execute-api.ap-southeast-1.amazonaws.com/Prod/swagger/%7Bproxy+%7D",
+      "api_format": "TDX-V1",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "requires_current_validation",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "initial_api_doc_probe": {
+        "date": "2027-01-01",
+        "http": 200,
+        "classification": "page_reachable_needs_inspection",
+        "note": "documentation page only; not API completion or schema verification"
+      }
+    },
+    {
+      "id": "ila",
+      "county": "宜蘭縣",
+      "scope": "county-baseline",
+      "web": "https://park.e-land.gov.tw/search",
+      "authority_evidence": "https://trp.e-land.gov.tw/News_Link.aspx?n=15467&sms=15402",
+      "initial_evidence": "listed",
+      "note": "縣府列主網域；深層路徑及逾期範圍待確認",
+      "initial_review_date": "2027-01-01",
+      "api_template": "https://billparking.e-land.gov.tw/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_documentation": "https://billparking.e-land.gov.tw/Swagger%20UI.html?url=/TrafficPayBill/swagger/v1/swagger.json",
+      "api_format": "TDX-V1",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "requires_current_validation",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "initial_api_doc_probe": {
+        "date": "2027-01-01",
+        "http": 200,
+        "classification": "page_reachable_needs_inspection",
+        "note": "documentation page only; not API completion or schema verification"
+      }
+    },
+    {
+      "id": "hua",
+      "county": "花蓮縣",
+      "scope": "county-baseline",
+      "web": "https://hl.parchere.com.tw/ParkQuery/index.aspx",
+      "authority_evidence": "https://www.hl.gov.tw/News_Content.aspx?n=32724&s=176674",
+      "initial_evidence": "listed",
+      "note": "官方公告指定委外入口；表單待測",
+      "initial_review_date": "2027-01-01",
+      "api_template": "https://hl.parchere.com.tw/TrafficPayBill/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_documentation": "https://hl.parchere.com.tw/TrafficPayBill/swagger/index.html?url=/TrafficPayBill/swagger/v1/swagger.json",
+      "api_format": "TDX-V1",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "requires_current_validation",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "initial_api_doc_probe": {
+        "date": "2027-01-01",
+        "http": 200,
+        "classification": "page_reachable_needs_inspection",
+        "note": "documentation page only; not API completion or schema verification"
+      }
+    },
+    {
+      "id": "ttt",
+      "county": "臺東縣",
+      "scope": "county-baseline",
+      "web": "https://taitung.hfpark.tw/web",
+      "authority_evidence": "https://taitung.hfpark.tw/Web/Business/AnnouncementDetail?id=43",
+      "initial_evidence": "page_only",
+      "note": "新系統列欠費查詢；確認縣府現任委外及催繳（2026-12恢復）；TDX目錄仍列國雲舊業者網域，2026年改由城市車旅管理，須由現行主管機關核對舊/新系統涵蓋，不可直接提交車牌至未確認端點。",
+      "initial_review_date": "2027-01-01",
+      "api_template": "https://tt.guoyun.com.tw/TrafficPayBill/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_documentation": "https://tt.guoyun.com.tw/TrafficPayBill/swagger/index.html?url=/TrafficPayBill/swagger/v1/swagger.json",
+      "api_format": "TDX-V1",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "requires_operator_reconfirmation",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "initial_api_doc_probe": {
+        "date": "2027-01-01",
+        "http": 503,
+        "classification": "http_error_or_access_restriction",
+        "note": "documentation page only; not API completion or schema verification"
+      }
+    },
+    {
+      "id": "pen",
+      "county": "澎湖縣",
+      "scope": "county-baseline",
+      "web": "https://parking.penghu.gov.tw/",
+      "authority_evidence": "https://www.penghu.gov.tw/ch/home.jsp?id=10865",
+      "initial_evidence": "form_seen",
+      "note": "超商代收入帳約三天；另有 TDX API 待取得端點",
+      "initial_review_date": "2027-01-01",
+      "api_template": "https://parking.penghu.gov.tw/TrafficPayBill/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_documentation": "https://parking.penghu.gov.tw/TrafficPayBill/swagger/index.html",
+      "api_format": "TDX-V1",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "requires_current_validation",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "initial_api_doc_probe": {
+        "date": "2027-01-01",
+        "http": 200,
+        "classification": "page_reachable_needs_inspection",
+        "note": "documentation page only; not API completion or schema verification"
+      }
+    },
+    {
+      "id": "kin",
+      "county": "金門縣",
+      "scope": "county-baseline",
+      "web": "https://kmpark.guoyun.com.tw/KP/KP/",
+      "authority_evidence": "https://www.kinmen.gov.tw/News_Content2.aspx?Create=1&n=98E3CA7358C89100&s=165DF2941950AFD9&sms=BF7D6D478B935644",
+      "initial_evidence": "listed",
+      "note": "縣府指定；另有付款平台但可能限制逾期，不得只查其期限內資料",
+      "initial_review_date": "2027-01-01",
+      "api_template": "https://km.guoyun.com.tw/TrafficPayBill/Parking/PayBill/CarID/{CarID}/CarType/{CarType}",
+      "api_evidence": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+      "api_documentation": "https://km.guoyun.com.tw/TrafficPayBill/swagger/index.html?url=/TrafficPayBill/swagger/v1/swagger.json",
+      "api_format": "TDX-V1",
+      "api_catalog_review_date": "2027-01-01",
+      "api_use": "requires_current_validation",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      },
+      "web_alternatives": [
+        "https://a.intella.co/g/kmcs"
+      ],
+      "initial_api_doc_probe": {
+        "date": "2027-01-01",
+        "http": 200,
+        "classification": "page_reachable_needs_inspection",
+        "note": "documentation page only; not API completion or schema verification"
+      }
+    },
+    {
+      "id": "lie",
+      "county": "連江縣",
+      "scope": "county-baseline",
+      "web": "https://parking.matsu.gov.tw/",
+      "authority_evidence": "https://www.matsu-news.gov.tw/news/article/237824",
+      "initial_evidence": "page_only",
+      "note": "2026-01-01上線，選路邊停車而非路外功能；TDX現行目錄未列連江，網頁探測HTTP503（不代表網站永久停用）。",
+      "initial_review_date": "2027-01-01",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "http_error_or_access_restriction",
+        "http": 503,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      }
+    },
+    {
+      "id": "mia-city",
+      "county": "苗栗縣",
+      "scope": "local-candidate",
+      "web": "https://mlpark.aiontech.com.tw/ParkQuery/",
+      "authority_evidence": "https://www.mlcg.gov.tw/News_Content.aspx?n=2494&s=113683",
+      "initial_evidence": "form_seen",
+      "note": "苗栗市；核對是否已整併及舊單",
+      "initial_review_date": "2027-01-01",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "http_error_or_access_restriction",
+        "http": 503,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      }
+    },
+    {
+      "id": "mia-toufen",
+      "county": "苗栗縣",
+      "scope": "local-candidate",
+      "web": "https://toufen.carday.com.tw/",
+      "authority_evidence": "https://www.toufen.gov.tw/News_Content.aspx?n=2904&s=722008",
+      "initial_evidence": "listed",
+      "note": "頭份市；驗證碼及舊單涵蓋待核；探測307至同網域相對路徑，須再驗證目的地。",
+      "initial_review_date": "2027-01-01",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "redirect_needs_verification",
+        "http": 307,
+        "redirect": "/?v=20251205",
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      }
+    },
+    {
+      "id": "mia-zhunan",
+      "county": "苗栗縣",
+      "scope": "local-candidate",
+      "web": "https://znparking.acerits.com/",
+      "authority_evidence": "https://www.chunan.gov.tw/News_Link.aspx?n=2851&sms=11378",
+      "initial_evidence": "form_seen",
+      "note": "竹南鎮；核對與全縣新入口重疊",
+      "initial_review_date": "2027-01-01",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "page_reachable_candidate",
+        "http": 200,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      }
+    },
+    {
+      "id": "yun-douliu",
+      "county": "雲林縣",
+      "scope": "local-candidate",
+      "web": "https://npcs.youparking.com.tw/roadsidecharge/",
+      "authority_evidence": "https://dl.yunlin.gov.tw/News_Content.aspx?n=2829&s=616508&sms=11766",
+      "initial_evidence": "listed",
+      "note": "斗六2026-12公告新入口；核對是否通用車牌查欠費及與縣網重疊",
+      "initial_review_date": "2027-01-01",
+      "initial_http_probe": {
+        "date": "2027-01-01",
+        "classification": "http_error_or_access_restriction",
+        "http": 503,
+        "redirect": null,
+        "note": "no plate submitted; hints or HTTP status alone never establish query success"
+      }
+    }
+  ],
+  "api_catalog_actual_url": "https://tdx.transportdata.tw/api-service-thirdParty/parkingFee",
+  "api_catalog_review_date": "2027-01-01",
+  "api_catalog_count": 21,
+  "api_catalog_note": "Live browser rendered all 21 rows. No Lienchiang entry. 19 HTTPS, 2 HTTP (disabled). Listed does not prove operational success."
+}

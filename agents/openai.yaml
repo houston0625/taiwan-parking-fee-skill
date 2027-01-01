@@ -1,0 +1,13 @@
+interface:
+  display_name: 全台路邊停車費查詢
+  short_description: 驗證全台官方停車查詢來源並彙整待繳與逾期費用、催繳單及漏查狀態
+  default_prompt: 使用 $taiwan-parking-fee-check 查詢我提供的車牌是否有全台路邊停車欠費。
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true
