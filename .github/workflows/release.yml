@@ -1,0 +1,46 @@
+name: Publish skill release
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: parking-skill-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Test and build versioned archive
+        run: |
+          python3 scripts/query-parking-fees.py --self-test
+          python3 scripts/check-release.py --out dist
+      - name: Publish release if version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(tr -d '[:space:]' < VERSION)"
+          tag="v$version"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists; no changes made."
+            exit 0
+          fi
+          # Only publish from the tested commit. Never reuse an existing tag.
+          if git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$tag" >/dev/null; then
+            echo "Tag $tag already exists without a release; inspect manually."
+            exit 1
+          fi
+          flags=()
+          if [[ "$version" == 0.* ]]; then flags+=(--prerelease); fi
+          gh release create "$tag" dist/*.zip dist/*.sha256 \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$tag" --notes-file dist/release-notes.md "${flags[@]}"

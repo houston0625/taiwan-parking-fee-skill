@@ -18,15 +18,21 @@ An Agent Skill for checking authorized vehicles' unpaid public roadside parking 
 
 本專案是 Agent Skill，並非一鍵獨立繳費服務。需使用支援 SKILL.md 的 Agent（例如 Codex），具備必要的網路／瀏覽器工具。下載或 clone 本 Repository 後，依所使用的 Agent 安裝方式將完整資料夾加入 skills 目錄，保留 SKILL.md、references、scripts、agents 和 assets 的相對路徑。
 
-例如在本機 Codex 的個人技能目錄安裝（PowerShell）：
+### 本機 Codex 與 Claude Code
+
+新版 GitHub CLI 提供 `gh skill install` / `gh skill update`。先檢查 `gh skill --help` 是否支援此功能（目前為預覽功能）。本專案將 Skill 放在 Repository 根目錄，傳入明確的 `SKILL.md` 路徑：
 
 ```powershell
-$skillRoot = Join-Path $HOME '.codex/skills'
-New-Item -ItemType Directory -Force $skillRoot | Out-Null
-git clone https://github.com/houston0625/taiwan-parking-fee-skill.git (Join-Path $skillRoot 'taiwan-parking-fee-check')
+gh skill install houston0625/taiwan-parking-fee-skill SKILL.md --agent codex --scope user
+gh skill install houston0625/taiwan-parking-fee-skill SKILL.md --agent claude-code --scope user
+gh skill update taiwan-parking-fee-check
 ```
 
-若使用自訂 CODEX_HOME，請改為該位置的 skills 資料夾。ChatGPT 雲端已安裝的個人 Skill 不會因 GitHub 原始碼更新而自動同步；請依使用環境的 Skill 安裝或更新功能操作。
+兩端使用相同來源；可手動更新，或在你確認版本內容後，用作業系統排程執行更新命令。更新遠端程式等同更新可執行程式，不建議無人審核地追蹤 main。GitHub CLI 新功能未在本專案的執行環境驗證；如果版本或根目錄探索不支援，從 [Releases](../../releases) 下載版本 ZIP，檢查 SHA-256，解壓後將 `taiwan-parking-fee-check` 目錄放入 `~/.agents/skills/`（Codex）和 `~/.claude/skills/`（Claude Code）。避免覆蓋尚未備份的本機修改。
+
+### ChatGPT / Claude 網頁版
+
+GitHub Connector 可讀取 Repository，但不等同於自動更新已安裝的雲端 Skill。ChatGPT：Plugins → Skills → Add → Upload；Claude：依介面在 Plugins 或 Customize → Skills 上傳版本 ZIP。更新時使用同一個 Skill 的平台更新流程（若需重新安裝，先確認現有版本與權限）。目前無經確認的原生雙向 GitHub 與個人雲端 Skill 自動同步機制；不要將平台 API 金鑰或登入憑證寫入 CI。平台的支援能力可能隨版本變更。
 
 呼叫範例（車牌請私下提供給 Agent，而不是填進 Repository）：
 
@@ -81,3 +87,15 @@ python3 scripts/query-parking-fees.py --sources <已驗證來源ID> --vehicle C
 
 歡迎回報官方來源連結變更，但請勿附上任何車牌或欠費明細。
 
+
+## 自動測試、來源健康檢查及版本發布
+
+- [Skill CI](../../actions/workflows/ci.yml)：main 分支更新、PR、手動執行時，檢查解析器和來源清單、版本資訊；全程離線，不使用車牌。
+- [Public source health check](../../actions/workflows/source-health.yml)：每週一 09:30（臺灣時間）及手動執行，無車牌探測公開網頁/API 文件，異常記入 Actions 摘要而不自動改寫來源。
+- [Publish skill release](../../actions/workflows/release.yml)：main 的 `VERSION` 變更或手動執行時，先通過測試，再發佈對應版本 ZIP、SHA-256 與 CHANGELOG。既有版本不覆寫；0.x 版本標示為 prerelease。
+
+版本規則：`MAJOR.MINOR.PATCH`。修復用 PATCH，功能增補用 MINOR，重大不相容變更用 MAJOR。維護時同步修改 `VERSION` 及 `CHANGELOG.md`，提交 main 後自動發布；如 Actions 未成功執行，可由 Actions 手動 Run workflow。
+
+## License
+
+本專案程式碼與自撰說明採 [MIT License](LICENSE)。政府資料、API、商標及委外服務仍各自受其原始授權、條款及適用規範約束。
