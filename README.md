@@ -7,7 +7,8 @@ An Agent Skill for checking authorized vehicles' unpaid public roadside parking 
 ## 功能
 
 - 收錄臺灣 22 縣市、26 個網頁入口（包含部分地方獨立收費系統）及 21 個 TDX 目錄 API 端點。
-- 每次查詢前檢查官方網址、API、主管機關及帳務涵蓋範圍；經官方證據確認的異動只透過 GitHub PR 更新來源清單（不直接改 main）。
+- **車牌白名單**：車牌只會送到清單內的政府網域（`.gov.tw`、`.gov.taipei`），或有政府／交通部 TDX 頁面明列的委外主機；其餘主機一律拒絕，Agent 不得於查詢時自行新增來源。
+- 每次查詢前以無車牌方式檢查清單內來源是否可用；來源異動只由維護者審核後隨新版本發布。
 - API 優先；不支援或失敗時改用官方網站，驗證碼或登入限制需要人工協助。
 - 分開標記無欠費、有欠費、部分查詢、來源失敗及需人工驗證，不將失敗當作零元欠費。
 - 區分一般停車單、逾期及催繳單，避免重複金額。
@@ -102,7 +103,7 @@ python3 scripts/query-parking-fees.py --sources <已驗證來源ID> --vehicle C
 
 ## 唯一原始碼與維護流程
 
-**GitHub `houston0625/taiwan-parking-fee-skill` 是唯一 Skill 原始碼來源。** 本機與雲端安裝均為發布副本，不反向同步、不直接修改安裝副本。官方來源異常由 Actions 維護單一追蹤 Issue；維護者的 ChatGPT 排程可研究官方公告並提出修復 PR（僅在證據充分時，保留舊網址及佐證、不自動合併）。需要人工驗證時保留 Issue，不猜測端點。合併前確認涵蓋範圍、CI 及版本；合併後由 Release Workflow 發行。GitHub Issue、PR、排程及 CI 不使用任何車牌或帳務資料。
+**GitHub `houston0625/taiwan-parking-fee-skill` 是唯一 Skill 原始碼來源。** 本機與雲端安裝均為發布副本，不反向同步、不直接修改安裝副本。官方來源異常由 Actions 維護單一追蹤 Issue；維護者可研究官方公告並提出修復 PR（須附政府或 TDX 佐證、不自動合併）；使用者的 Agent 不提交 PR。需要人工驗證時保留 Issue，不猜測端點。合併前確認涵蓋範圍、CI 及版本；合併後由 Release Workflow 發行。GitHub Issue、PR、排程及 CI 不使用任何車牌或帳務資料。
 
 ### 自動同步已發布版本（Windows / WSL）
 
@@ -124,7 +125,7 @@ cd taiwan-parking-fee-skill
 bash scripts/install-sync-wsl.sh
 ```
 
-同樣可在首次接管時加 `--replace-existing`。WSL 須保持運作並啟用 cron，否則不會按時執行；Windows 與 WSL 是獨立的 home 目錄，按實際使用環境分別安裝。排程使用本機複製的同步工具，工具自身更新需重新執行安裝腳本。只想手動安裝特定版本時：`python3 scripts/sync-release.py --version v0.4.0`；若只接受正式非預覽版則加 `--stable-only`（尚未有正式版時會停止）。
+同樣可在首次接管時加 `--replace-existing`。WSL 須保持運作並啟用 cron，否則不會按時執行；Windows 與 WSL 是獨立的 home 目錄，按實際使用環境分別安裝。排程使用本機複製的同步工具，工具自身更新需重新執行安裝腳本。只想手動安裝特定版本時：`python3 scripts/sync-release.py --version v0.5.0`；若只接受正式非預覽版則加 `--stable-only`（尚未有正式版時會停止）。
 
 停止排程：Windows 工作排程器停用 `TaiwanParkingSkillSync`；WSL 用 `crontab -e` 移除標有 `taiwan-parking-skill-sync` 的一行。不要重複使用其他 Skill 更新工具覆寫相同目錄。
 
@@ -134,14 +135,38 @@ ChatGPT / Claude 網頁版仍以 Release ZIP 安裝，發布通知可由 ChatGPT
 
 首次使用時 Agent 會先詢問未提供的車牌（預設汽車），並說明可選擇每週自動查詢（需平台支援私人排程）。使用者可以選擇每週完整回報，或只在有確認待繳費用時通知；另可選擇是否在查詢失敗/不完整時收到提醒。預設關閉，須取得使用者同意、確認每週時間與私人排程保存必要車牌的方式才建立。GitHub Actions 的公開來源健康檢查不處理個人車牌，與使用者自行啟用的私人查詢排程完全分離。
 
-## 每次查詢前的版本預檢（v0.4.0 起）
+## 車牌白名單（v0.5.0 起）
 
-每次查詢（含 Dot、私人排程）**先確認 GitHub Release**，安裝版本取自 `SKILL.md` 的 `skill-version` 標記。用以下命令進行不含車牌的版本檢查：
+車牌是個資，而假冒停車費查詢的釣魚網站很多，因此能收到車牌的主機由程式強制限制，不靠 Agent 判斷：
+
+| 類別 | 條件 | 是否送出車牌 |
+|---|---|---|
+| 政府網域 | 主機在來源清單內，且結尾為 `.gov.tw` 或 `.gov.taipei` | 是 |
+| 委外主機 | 主機在清單內，列於 `plate_host_policy.contractor_hosts`，佐證網址必須是政府或 TDX 頁面並明列該主機；網址須在 `allowed_prefixes` 之下，且已過 `active_from` | 是 |
+| 委外主機（冷卻中／路徑不符） | `active_from` 未到，或網址不在登錄的前綴之下 | 否 |
+| 隔離主機 | 列於 `quarantined_hosts`（查無政府佐證） | 否 |
+| 其他 | 清單以外的任何主機、明文 HTTP、格式可疑的網址 | 否 |
 
 ```bash
-python3 scripts/validate-sources.py --check-version
+python3 scripts/validate-sources.py --list-allowed              # 本版可送車牌與被拒的網址
+python3 scripts/validate-sources.py --check-host example.gov.tw  # 判定單一主機（不得含車牌）
 ```
 
-輸出 JSON：`current`（目前版本）、`update_required`（需要更新）、`unverified`（檢查失敗、缺檔或版本不一致）。只有 `current` 允許程式繼續；其他狀態結束碼非零。CLI 的 `query-parking-fees.py` 同樣在讀取車牌前強制檢查，不提供略過參數。Agent 若不能執行 Python，可透過 GitHub 連接器讀取完整 Releases 清單，遵循 SKILL.md 的相同規則。版本檢查與更新不傳車牌，不是欠費查詢。
+- 政府網域字尾與可作為佐證的主機寫死在 `scripts/validate-sources.py`；清單中的同名欄位僅供閱讀，CI 會檢查兩者一致，PR 無法只改 JSON 就放寬。
+- `query-parking-fees.py` 送出請求前強制檢查，沒有略過參數；被拒來源回傳 `host_refused`。
+- CI（`check-release.py`）拒絕任何不屬於上述類別的新主機，也拒絕以業者自身網站作為佐證。
+- 每週健康檢查會重新抓取各委外主機的政府佐證頁；頁面不再列出該主機時自動記入 Issue，維護者應先將其移入 `quarantined_hosts`。
+- **冷卻期**：新增的委外主機自 `added` 起 21 天後（`active_from`）才接收車牌，期間每週檢查必須持續確認佐證與身分。PR 的 CI 會與 base 分支比對，不允許回填日期或縮短既有主機的冷卻期。
+- **網址前綴鎖定**：委外主機只允許登錄的前綴（例如 `https://hl.parchere.com.tw/TrafficPayBill/Parking/PayBill/CarID/`）；含 `..`、`//`、編碼斜線或非預設連接埠的網址一律拒絕。查詢頁位於網站根目錄的主機（苗栗、頭份、竹南），前綴等同整個主機。
+- **主機換手偵測**：清單記錄每個委外主機的 TLS 憑證發行者、網域註冊日期與名稱伺服器（`identity`）。每週檢查重新取得並比對，不同即回報 `identity_changed` 並記入 Issue；維護者應先隔離再查明原因。正常換憑證廠商或 DNS 代管也會觸發，確認後以 `python3 scripts/validate-sources.py --print-identity` 更新紀錄。AWS `execute-api` 位址沒有可觀察的網域註冊資料，只比對憑證發行者。偵測到變動不會自動修改已發布的清單。
+- 解除隔離或新增委外主機：在 PR 中加入政府或 TDX 佐證網址與 `verified` 日期，由維護者親自開啟佐證頁確認後合併。**這是整個 Skill 最關鍵的審核點。**
 
-若有新版，先查閱變更、取得更新授權，再經平台正式流程安裝比對 SHA-256 的發布 ZIP；有既有授權及可用安裝工具才自動更新，無權限或無法驗證時停下並提供人工更新指引。不追蹤 main 或無人審核地執行遠端程式。v0.3.0 及更早的舊安裝須先手動更新一次；無法遠端強制修改別人的 Dot。維護者發布新版時，必須同步更新 `VERSION`、SKILL.md 版本標記、CHANGELOG，CI 會檢查一致性。
+目前隔離中：屏東、嘉義縣、臺東的委外查詢網頁，臺東舊 API，金門付款平台備用入口，嘉義舊入口。這些縣市會回報為「無已驗證來源」，需使用者自行向主管機關確認。
+
+### 版本提醒
+
+`python3 scripts/validate-sources.py --check-version` 以無車牌方式比對 GitHub Releases，結果僅作提醒，不阻擋查詢、不自動安裝。更新由使用者自行決定。
+
+### 維護者必做的帳號設定
+
+白名單隨 Release 發布，因此發布管道本身必須受保護：GitHub 帳號啟用雙重驗證；`main` 設定分支保護（必須經 PR、CI 通過才能合併）；啟用 immutable releases。

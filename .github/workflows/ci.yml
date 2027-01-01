@@ -18,9 +18,20 @@ jobs:
       - name: Offline response parser tests
         run: python3 scripts/query-parking-fees.py --self-test
       - name: Validate source registry and skill package
-        run: python3 scripts/check-release.py --check
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            # Pull requests: compare against the base branch so cooling-off dates cannot be backdated.
+            git fetch --depth=1 origin "$BASE_REF"
+            git show FETCH_HEAD:references/parking-sources.json > "$RUNNER_TEMP/base.json"
+            python3 scripts/check-release.py --check --base "$RUNNER_TEMP/base.json"
+          else
+            python3 scripts/check-release.py --check
+          fi
       - name: Maintenance and sync offline tests
         run: |
           python3 scripts/validate-sources.py --version-self-test
+          python3 scripts/validate-sources.py --allowlist-self-test
           python3 scripts/test-source-health.py
           python3 scripts/sync-release.py --self-test
