@@ -129,3 +129,7 @@ bash scripts/install-sync-wsl.sh
 停止排程：Windows 工作排程器停用 `TaiwanParkingSkillSync`；WSL 用 `crontab -e` 移除標有 `taiwan-parking-skill-sync` 的一行。不要重複使用其他 Skill 更新工具覆寫相同目錄。
 
 ChatGPT / Claude 網頁版仍以 Release ZIP 安裝，發布通知可由 ChatGPT 定期檢查 GitHub Releases；不承諾網頁版原生自動安裝。
+
+### 選用：每週主動查詢
+
+首次使用時 Agent 會先詢問未提供的車牌（預設汽車），並說明可選擇每週自動查詢（需平台支援私人排程）。使用者可以選擇每週完整回報，或只在有確認待繳費用時通知；另可選擇是否在查詢失敗/不完整時收到提醒。預設關閉，須取得使用者同意、確認每週時間與私人排程保存必要車牌的方式才建立。GitHub Actions 的公開來源健康檢查不處理個人車牌，與使用者自行啟用的私人查詢排程完全分離。
