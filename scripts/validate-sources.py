@@ -134,7 +134,6 @@ def canonical(url):
     p=urllib.parse.urlsplit(url)
     if p.port is not None or re.search(r"(^|/)\.{1,2}(/|$)|//|%2e|%2f|%5c|%00|;",p.path,re.I): return None
     return f"{scheme}://{host}{p.path or '/'}"
-def load_registry(): return json.loads(REG.read_text(encoding="utf-8"))
 def is_gov(host): return any(host.endswith(s) and len(host)>len(s) for s in GOV_SUFFIXES)
 def url_host(url):
     """Hostname of a strictly formed URL, else None. Rejects userinfo, backslashes, whitespace and control characters."""
@@ -244,6 +243,204 @@ def allowlist_self_test():
     assert not is_gov("gov.tw") and not is_gov("xgov.tw") and is_gov("a.gov.taipei")
     print("Offline allowlist tests: PASS")
 
+# Central public registry: data only, from the highest published semantic release.
+# The registry's schema generation is fixed in this client. No raw main, user URL,
+# local fallback, script download, account token, or plate is used.
+REGISTRY_ASSET="parking-sources.v1.json"
+REGISTRY_MIN_TAG="v0.6.0"
+MAX_REGISTRY=1_000_000
+COUNTIES=set("臺北市 新北市 桃園市 臺中市 臺南市 高雄市 基隆市 新竹市 新竹縣 苗栗縣 彰化縣 南投縣 雲林縣 嘉義市 嘉義縣 屏東縣 宜蘭縣 花蓮縣 臺東縣 澎湖縣 金門縣 連江縣".split())
+def load_packaged_registry():
+    """Maintenance and offline test fixture only. Never authorizes a runtime plate."""
+    return json.loads(REG.read_text(encoding="utf-8"))
+def unique_object(pairs):
+    out={}
+    for key,value in pairs:
+        if key in out: raise ValueError("duplicate JSON field")
+        out[key]=value
+    return out
+def validate_remote_host_policy(reg):
+    """Every URL that could receive a plate must be government, evidenced contractor, or quarantined."""
+    policy = reg["plate_host_policy"]
+    # The registry may not widen trust on its own: these must equal the constants compiled into the scripts.
+    if policy.get("cooling_days") != COOLING_DAYS:
+        raise ValueError("cooling_days differs from the hard-coded policy")
+    if tuple(policy["government_suffixes"]) != GOV_SUFFIXES or tuple(policy["evidence_hosts"]) != EVIDENCE_HOSTS:
+        raise ValueError("plate_host_policy suffixes/evidence hosts differ from the hard-coded policy")
+    contractors, quarantined = policy["contractor_hosts"], policy["quarantined_hosts"]
+    if set(contractors) & set(quarantined):
+        raise ValueError("Host listed as both contractor and quarantined")
+    for host, entry in contractors.items():
+        if url_host("https://" + host)[1] != host or is_gov(host):
+            raise ValueError(f"Invalid contractor host: {host}")
+        scheme, ev = url_host(entry.get("evidence"))
+        if scheme != "https" or not (is_gov(ev) or ev in EVIDENCE_HOSTS):
+            raise ValueError(f"Contractor evidence must be an HTTPS government or TDX page: {host}")
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", entry.get("verified", "")):
+            raise ValueError(f"Contractor host needs a verified date: {host}")
+        try:
+            added, active = (datetime.date.fromisoformat(entry[k]) for k in ("added", "active_from"))
+        except (KeyError, TypeError, ValueError):
+            raise ValueError(f"Contractor host needs added and active_from dates: {host}")
+        if (active - added).days < COOLING_DAYS:
+            raise ValueError(f"Cooling-off period shorter than {COOLING_DAYS} days: {host}")
+        prefixes = entry.get("allowed_prefixes")
+        if not isinstance(prefixes, list) or not prefixes:
+            raise ValueError(f"Contractor host needs allowed_prefixes: {host}")
+        for prefix in prefixes:
+            if not isinstance(prefix, str) or canonical(prefix) != prefix or not prefix.startswith(f"https://{host}/") or not prefix.endswith("/"):
+                raise ValueError(f"Invalid prefix for {host}: {prefix}")
+        identity = entry.get("identity")
+        if not isinstance(identity, dict) or not identity.get("tls_issuer"):
+            raise ValueError(f"Contractor host needs a recorded identity: {host}")
+        if registrable_domain(host) and not (re.fullmatch(r"\d{4}-\d{2}-\d{2}", identity.get("registered", "")) and identity.get("nameservers")):
+            raise ValueError(f"Contractor host needs its domain registration recorded: {host}")
+        if "evidence_check" in entry and (entry["evidence_check"] != "browser_only" or not entry.get("evidence_check_reason")):
+            raise ValueError(f"Unsupported evidence_check: {host}")
+    for host, entry in quarantined.items():
+        if url_host("https://" + host)[1] != host or not entry.get("reason") or not entry.get("since"):
+            raise ValueError(f"Invalid quarantine entry: {host}")
+    used = set()
+    used_prefixes = set()
+    for row in reg["sources"]:
+        for kind, url in plate_urls(row):
+            status = plate_host_status(url, reg)
+            host = url_host(url)[1]
+            used.add(host)
+            if host in contractors:
+                # Prefixes must be exactly what the registry URLs need: the API path up to the plate, or the form's directory.
+                target = canonical(url.split("{CarID}")[0] if kind == "api" else url) or ""
+                used_prefixes.add((host, target if kind == "api" else target[:target.rfind("/") + 1]))
+            if status in ALLOWED or status in ("quarantined", "cooling_off"):
+                continue
+            if status == "blocked_plain_http" and kind == "api" and row.get("api_use") == "blocked_plain_http":
+                continue
+            raise ValueError(f"Plate URL not permitted ({status}): {row['id']} {kind} {url}")
+    declared = {(h, p) for h, e in contractors.items() for p in e["allowed_prefixes"]}
+    if declared != used_prefixes:
+        raise ValueError(f"allowed_prefixes must match the registry URLs exactly: {sorted(declared ^ used_prefixes)}")
+    unused = (set(contractors) | set(quarantined)) - used
+    if unused:
+        raise ValueError(f"Policy lists hosts no source uses: {sorted(unused)}")
+
+def validate_remote_registry(reg):
+    if not isinstance(reg,dict) or not isinstance(reg.get("sources"),list) or not 22<=len(reg["sources"])<=1000:
+        raise ValueError("invalid registry schema")
+    rows=reg["sources"]
+    if any(not isinstance(r,dict) or not isinstance(r.get("id"),str) or not re.fullmatch(r"[a-z0-9-]{1,80}",r["id"])
+           or r.get("scope") not in ("county-baseline","local-candidate") or r.get("county") not in COUNTIES
+           or not isinstance(r.get("web"),str) or not r["web"].startswith("https://")
+           or not isinstance(r.get("web_alternatives",[]),list) for r in rows):
+        raise ValueError("invalid registry source")
+    if {r["county"] for r in rows}!=COUNTIES or len({r["id"] for r in rows})!=len(rows):
+        raise ValueError("incomplete counties or duplicate source ID")
+    for row in rows:
+        api=row.get("api_template")
+        if api and (not isinstance(api,str) or not (api.startswith("https://") or (api.startswith("http://") and row.get("api_use")=="blocked_plain_http"))
+                    or "{CarID}" not in api or "{CarType}" not in api):
+            raise ValueError("invalid API template")
+    validate_remote_host_policy(reg)
+    return reg
+def registry_release(items,installed):
+    release=latest_release(items)
+    tag=release["tag_name"]
+    if tag_tuple(tag)<max(tag_tuple(installed),tag_tuple(REGISTRY_MIN_TAG)):
+        raise ValueError("published registry version rollback or unsupported old release")
+    if not isinstance(release.get("assets"),list):
+        raise ValueError("missing registry assets")
+    matches=[a for a in release["assets"] if isinstance(a,dict) and a.get("name")==REGISTRY_ASSET]
+    expected=f"{RELEASES}/download/{tag}/{REGISTRY_ASSET}"
+    if len(matches)!=1 or matches[0].get("browser_download_url")!=expected or matches[0].get("state")!="uploaded":
+        raise ValueError("missing or invalid registry asset")
+    asset=matches[0]
+    digest=asset.get("digest")
+    if not isinstance(digest,str) or not re.fullmatch(r"sha256:[a-f0-9]{64}",digest) or type(asset.get("size")) is not int or not 0<asset["size"]<=MAX_REGISTRY:
+        raise ValueError("invalid GitHub registry digest or size")
+    return tag,asset
+def registry_bytes(tag):
+    # GitHub Contents API, at the same published tag; compare raw bytes to
+    # the independently reported release asset digest. No redirect is followed.
+    tag_tuple(tag)
+    url=f"https://api.github.com/repos/{REPO}/contents/references/parking-sources.json?ref={tag}"
+    req=urllib.request.Request(url,headers={"User-Agent":"TaiwanParkingSkillRegistry/1.0",
+        "Accept":"application/vnd.github.raw+json","Cache-Control":"no-cache"})
+    with urllib.request.build_opener(NoRedirect).open(req,timeout=12) as res:
+        data=res.read(MAX_REGISTRY+1)
+    if len(data)>MAX_REGISTRY: raise ValueError("registry too large")
+    return data
+def verify_registry_bytes(data,asset):
+    import hashlib
+    if len(data)!=asset["size"] or "sha256:"+hashlib.sha256(data).hexdigest()!=asset["digest"]:
+        raise ValueError("registry size or SHA-256 mismatch")
+    reg=json.loads(data.decode("utf-8"),object_pairs_hook=unique_object)
+    return validate_remote_registry(reg)
+def load_published_registry(expected_digest=None):
+    tag,asset=registry_release(release_metadata(),installed_version())
+    if expected_digest is not None and expected_digest!=asset["digest"]:
+        raise ValueError("registry changed after preflight; restart source verification")
+    reg=verify_registry_bytes(registry_bytes(tag),asset)
+    info={"status":"registry_verified","registry_version":tag,"registry_digest":asset["digest"],
+          "registry_source":f"https://github.com/{REPO}/blob/{tag}/references/parking-sources.json",
+          "checked_at":datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).isoformat(timespec="seconds")}
+    return reg,info
+def load_registry(expected_digest=None):
+    # Fail closed before querying any vehicle. Print only public metadata to
+    # stderr so existing stdout formats (source list, host checks) stay intact.
+    import sys
+    try:
+        reg,info=load_published_registry(expected_digest)
+    except Exception as e:
+        print(json.dumps({"status":"registry_unavailable","reason":type(e).__name__,"release_url":RELEASES},ensure_ascii=False),file=sys.stderr)
+        raise SystemExit(13)
+    print(json.dumps(info,ensure_ascii=False),file=sys.stderr)
+    return reg
+
+def registry_self_test():
+    from unittest.mock import patch
+    import copy, hashlib
+    data=REG.read_bytes()
+    def release(tag,raw,draft=False):
+        return {"tag_name":tag,"draft":draft,"prerelease":True,"published_at":"2027-01-02T00:00:00Z",
+                "assets":[{"name":REGISTRY_ASSET,"state":"uploaded","size":len(raw),
+                "digest":"sha256:"+hashlib.sha256(raw).hexdigest(),
+                "browser_download_url":f"{RELEASES}/download/{tag}/{REGISTRY_ASSET}"}]}
+    def rejected(fn):
+        try: fn()
+        except (ValueError,RuntimeError,TimeoutError): pass
+        else: raise AssertionError("invalid registry accepted")
+    base=release("v0.6.0",data)
+    original=verify_registry_bytes(data,base["assets"][0])
+    assert original==load_packaged_registry()
+    changed=copy.deepcopy(original)
+    url=changed["sources"][0]["web"]
+    assert plate_host_status(url,original)=="allowed_government"
+    changed["plate_host_policy"]["quarantined_hosts"][url_host(url)[1]]={"reason":"offline test only","since":"2027-01-02"}
+    raw=json.dumps(changed,ensure_ascii=False).encode("utf-8")
+    newer=release("v0.6.1",raw)
+    records=[base,newer,release("v9.0.0",data,draft=True)]
+    with patch.dict(globals(),{"release_metadata":lambda:records,"registry_bytes":lambda tag: raw if tag=="v0.6.1" else data,"installed_version":lambda:"v0.6.0"}):
+        reg,info=load_published_registry()
+        assert info["registry_version"]=="v0.6.1"
+        assert plate_host_status(url,reg)=="quarantined"
+        assert plate_host_status(url,load_packaged_registry())=="allowed_government"
+        assert load_published_registry(info["registry_digest"])[0]==reg
+        rejected(lambda:load_published_registry(base["assets"][0]["digest"]))
+    rejected(lambda:registry_release([base],"v0.6.1"))
+    rejected(lambda:verify_registry_bytes(data+b" ",base["assets"][0]))
+    for field,value in (("digest",None),("state","new"),("browser_download_url","https://example.com/registry")):
+        invalid=copy.deepcopy(newer);invalid["assets"][0][field]=value
+        rejected(lambda:registry_release([base,invalid],"v0.6.0"))
+    invalid=copy.deepcopy(newer);invalid["assets"]=[]
+    rejected(lambda:registry_release([base,invalid],"v0.6.0"))
+    for corrupt in ({"sources":[]},dict(original,plate_host_policy=dict(original["plate_host_policy"],cooling_days=0))):
+        raw_corrupt=json.dumps(corrupt).encode("utf-8")
+        rejected(lambda:verify_registry_bytes(raw_corrupt,release("v0.6.1",raw_corrupt)["assets"][0]))
+    with patch.dict(globals(),{"release_metadata":lambda: (_ for _ in ()).throw(TimeoutError())}),patch("sys.stderr"):
+        try: load_registry()
+        except SystemExit as e: assert e.code==13
+        else: raise AssertionError("registry outage must fail closed")
+    print("Offline published registry tests: PASS")
+
 def probe(s):
     url=s["web"]
     row={"id":s["id"],"url":url,"classification":"unverified"}
@@ -261,20 +458,23 @@ def probe(s):
         return {**row,"http":e.code,"classification":"redirect_needs_verification" if 300<=e.code<400 else "http_error_or_access_restriction","redirect":e.headers.get("Location") if 300<=e.code<400 else None}
     except Exception as e: return {**row,"classification":"network_or_tls_error","error_type":type(e).__name__}
 def main():
-    p=argparse.ArgumentParser(); p.add_argument("--only",nargs="+"); p.add_argument("--api-docs",action="store_true",help="also probe HTTPS documentation without any plate"); p.add_argument("--check-version",action="store_true",help="plate-free release preflight"); p.add_argument("--version-self-test",action="store_true"); p.add_argument("--evidence",action="store_true",help="also check that evidence pages still name each contractor host"); p.add_argument("--list-allowed",action="store_true",help="print which registry URLs may receive a plate"); p.add_argument("--check-host",metavar="HOST_OR_URL",help="may a plate be sent to this host? never include a plate"); p.add_argument("--allowlist-self-test",action="store_true"); p.add_argument("--print-identity",action="store_true",help="maintainers: observed identity of each contractor host, to record in the registry"); args=p.parse_args()
+    p=argparse.ArgumentParser(); p.add_argument("--only",nargs="+"); p.add_argument("--api-docs",action="store_true",help="also probe HTTPS documentation without any plate"); p.add_argument("--check-version",action="store_true",help="plate-free release preflight"); p.add_argument("--version-self-test",action="store_true"); p.add_argument("--evidence",action="store_true",help="also check that evidence pages still name each contractor host"); p.add_argument("--list-allowed",action="store_true",help="print which registry URLs may receive a plate"); p.add_argument("--check-host",metavar="HOST_OR_URL",help="may a plate be sent to this host? never include a plate"); p.add_argument("--allowlist-self-test",action="store_true"); p.add_argument("--print-identity",action="store_true",help="maintainers: observed identity of each contractor host, to record in the registry"); p.add_argument("--registry-digest",help="expected public SHA-256 from this run's preflight"); p.add_argument("--maintainer-local",action="store_true",help="plate-free maintenance probes against repository checkout only"); p.add_argument("--registry-self-test",action="store_true"); args=p.parse_args()
+    if args.maintainer_local and (args.list_allowed or args.check_host is not None or args.check_version or args.registry_digest):
+        p.error("local registry cannot authorize plate queries")
+    if args.registry_self_test: registry_self_test(); return
     if args.version_self_test: version_self_test(); return
     if args.allowlist_self_test: allowlist_self_test(); return
-    if args.print_identity: print(json.dumps({h:observe_identity(h) for h in sorted(load_registry()["plate_host_policy"]["contractor_hosts"])},ensure_ascii=False,indent=2)); return
-    if args.list_allowed: print(json.dumps(allowlist_report(load_registry()),ensure_ascii=False,indent=2)); return
+    if args.print_identity: print(json.dumps({h:observe_identity(h) for h in sorted(load_packaged_registry()["plate_host_policy"]["contractor_hosts"])},ensure_ascii=False,indent=2)); return
+    if args.list_allowed: print(json.dumps(allowlist_report(load_registry(args.registry_digest)),ensure_ascii=False,indent=2)); return
     if args.check_host is not None:
-        result=check_host(args.check_host,load_registry())
+        result=check_host(args.check_host,load_registry(args.registry_digest))
         print(json.dumps(result,ensure_ascii=False))
         raise SystemExit(0 if result["plate_allowed"] else 12)
     if args.check_version:
         result=check_version()
         print(json.dumps(result,ensure_ascii=False,indent=2))
         raise SystemExit(0 if result["status"]=="current" else 10 if result["status"]=="update_required" else 11)
-    reg=load_registry(); rows=reg["sources"]
+    reg=load_packaged_registry() if args.maintainer_local else load_registry(args.registry_digest); rows=reg["sources"]
     if args.only:
         unknown=set(args.only)-{r["id"] for r in rows}
         if unknown:p.error("unknown source IDs")

@@ -103,7 +103,7 @@ python3 scripts/query-parking-fees.py --sources <已驗證來源ID> --vehicle C
 
 - [Skill CI](../../actions/workflows/ci.yml)：main 分支更新、PR、手動執行時，檢查解析器和來源清單、版本資訊；全程離線，不使用車牌。
 - [Public source health check](../../actions/workflows/source-health.yml)：每週一 09:30（臺灣時間）及手動執行，無車牌探測公開網頁/API 文件，異常記入 Actions 摘要，並建立或更新單一 bot-owned GitHub Issue；探測恢復時關閉該 Issue。HTTP 結果不是欠費結果。
-- [Publish skill release](../../actions/workflows/release.yml)：main 的 `VERSION` 變更或手動執行時，先通過測試，再發佈對應版本 ZIP、SHA-256 與 CHANGELOG。既有版本不覆寫；0.x 版本標示為 prerelease。
+- [Publish skill release](../../actions/workflows/release.yml)：main 的 `VERSION` 變更或手動執行時，先通過測試，再發佈對應版本 ZIP、SHA-256、中央白名單 `parking-sources.v1.json` 與 CHANGELOG。既有版本不覆寫；0.x 版本標示為 prerelease。
 
 版本規則：`MAJOR.MINOR.PATCH`。修復用 PATCH，功能增補用 MINOR，重大不相容變更用 MAJOR。維護時同步修改 `VERSION`、`SKILL.md` 的 `<!-- skill-version: vX.Y.Z -->` 標記及 `CHANGELOG.md`，提交 main 後自動發布；如 Actions 未成功執行，可由 Actions 手動 Run workflow。
 
@@ -147,6 +147,10 @@ ChatGPT / Claude 網頁版仍以 Release ZIP 安裝，發布通知可由 ChatGPT
 
 ## 車牌白名單（v0.5.0 起）
 
+**v0.6.0 起，所有查詢均即時讀取 GitHub 中央白名單。** 每次取最高已發布的語意版本（包含預覽版，排除草稿），讀取同版本 tag 的清單，與 Release 附件 `parking-sources.v1.json` 的 SHA-256、大小比對並驗證結構、22 縣市及原有白名單政策。連線或驗證失敗即停止，不使用內建舊清單。查詢結果記錄清單版本及驗證時間；GitHub 不接收車牌。`--registry-digest` 可將本輪預檢、網址判定及 API 查詢綁定同一摘要。
+
+已安裝 v0.5.0 或更早的使用者須先更新至 v0.6.0 或更新版本一次；之後維護者發布新版本的白名單即可生效，無須每次重新安裝。只更新白名單資料，不自動安裝或執行遠端程式；原有程式更新機制維持不變。SHA-256 及 HTTPS 驗證完整性與 GitHub 來源，並非獨立數位簽章，仍須信任本 Repository 的發布流程。
+
 車牌是個資，而假冒停車費查詢的釣魚網站很多，因此能收到車牌的主機由程式強制限制，不靠 Agent 判斷：
 
 | 類別 | 條件 | 是否送出車牌 |
@@ -158,7 +162,7 @@ ChatGPT / Claude 網頁版仍以 Release ZIP 安裝，發布通知可由 ChatGPT
 | 其他 | 清單以外的任何主機、明文 HTTP、格式可疑的網址 | 否 |
 
 ```bash
-python3 scripts/validate-sources.py --list-allowed              # 本版可送車牌與被拒的網址
+python3 scripts/validate-sources.py --list-allowed              # 中央最新版可送車牌與被拒的網址
 python3 scripts/validate-sources.py --check-host example.gov.tw  # 判定單一主機（不得含車牌）
 ```
 
@@ -179,4 +183,4 @@ python3 scripts/validate-sources.py --check-host example.gov.tw  # 判定單一�
 
 ### 維護者必做的帳號設定
 
-白名單隨 Release 發布，因此發布管道本身必須受保護：GitHub 帳號啟用雙重驗證；`main` 設定分支保護（必須經 PR、CI 通過才能合併）；啟用 immutable releases。
+中央白名單隨 Release 發布，因此發布管道本身必須受保護：GitHub 帳號啟用雙重驗證；`main` 設定分支保護（必須經 PR、CI 通過才能合併）；啟用 immutable releases。

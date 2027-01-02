@@ -23,9 +23,11 @@ jobs:
           python3 scripts/query-parking-fees.py --self-test
           python3 scripts/validate-sources.py --version-self-test
           python3 scripts/validate-sources.py --allowlist-self-test
+          python3 scripts/validate-sources.py --registry-self-test
           python3 scripts/test-source-health.py
           python3 scripts/sync-release.py --self-test
           python3 scripts/check-release.py --out dist
+          cp references/parking-sources.json dist/parking-sources.v1.json
       - name: Publish release if version is new
         env:
           GH_TOKEN: ${{ github.token }}
@@ -45,6 +47,6 @@ jobs:
           fi
           flags=()
           if [[ "$version" == 0.* ]]; then flags+=(--prerelease); fi
-          gh release create "$tag" dist/*.zip dist/*.sha256 \
+          gh release create "$tag" dist/*.zip dist/*.sha256 dist/parking-sources.v1.json \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "$tag" --notes-file dist/release-notes.md "${flags[@]}"

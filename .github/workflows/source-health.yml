@@ -21,7 +21,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Probe public pages and API docs without any plate
-        run: python3 scripts/validate-sources.py --api-docs --evidence > "$RUNNER_TEMP/source-health.json"
+        run: python3 scripts/validate-sources.py --maintainer-local --api-docs --evidence > "$RUNNER_TEMP/source-health.json"
       - name: Report source health and maintain one issue
         env:
           REPORT: ${{ runner.temp }}/source-health.json

@@ -87,12 +87,18 @@ def self_test():
         if s.get("api_template") and vs()["plate_host_status"](s["api_template"],real) not in vs()["ALLOWED"]:
             with patch.object(urllib.request,"build_opener",side_effect=AssertionError("network reached")):
                 assert query(s,p,v,real)["status"]=="host_refused"
+    # A registry failure must stop before reading a private plate or sending a request.
+    def unavailable(*args): raise SystemExit(13)
+    with patch.dict(vs(),{"load_registry":unavailable}), patch.object(sys,"argv",["query","--sources","tpe"]), patch.object(sys.stdin,"isatty",side_effect=AssertionError("plate read")), patch.object(getpass,"getpass",side_effect=AssertionError("plate read")):
+        try: main()
+        except SystemExit as e: assert e.code==13
+        else: raise AssertionError("registry failure did not stop query")
     print("Offline parser and host gate tests: PASS")
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument("--sources",nargs="+");p.add_argument("--vehicle",choices=["C","M","O"],default="C");p.add_argument("--self-test",action="store_true");args=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument("--sources",nargs="+");p.add_argument("--vehicle",choices=["C","M","O"],default="C");p.add_argument("--self-test",action="store_true");p.add_argument("--registry-digest",help="expected public SHA-256 from this run\u0027s preflight");args=p.parse_args()
     if args.self_test:self_test();return
     if not args.sources:p.error("select only endpoints verified in this run")
-    reg=json.loads(REG.read_text(encoding="utf-8"))
+    reg=vs()["load_registry"](args.registry_digest)
     registry={s["id"]:s for s in reg["sources"] if s.get("api_format")=="TDX-V1" and s.get("api_use")!="blocked_plain_http"}
     if set(args.sources)-registry.keys():p.error("unknown or unsupported API source")
     refused={i:vs()["plate_host_status"](registry[i]["api_template"],reg) for i in args.sources}
@@ -100,7 +106,7 @@ def main():
     if refused:
         print(json.dumps({"status":"host_refused","sources":refused},ensure_ascii=False),file=sys.stderr)
         raise SystemExit(12)
-    # Version check is a notice, not a gate: a new release must never be able to halt or steer queries.
+    # Version check is a notice, not a gate: a skill version update is a notice only; central registry verification is separate.
     notice=vs()["check_version"]()
     if notice["status"]!="current":print(json.dumps({"status":"version_notice","version_check":notice},ensure_ascii=False),file=sys.stderr)
     plate=norm(getpass.getpass("Authorized plate: ") if sys.stdin.isatty() else sys.stdin.readline())
